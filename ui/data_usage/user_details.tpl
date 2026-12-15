@@ -224,15 +224,24 @@ table th {
 <div class="modal fade" id="trafficModal" tabindex="-1" role="dialog">
     <div class="modal-dialog modal-lg" role="document" style="max-width: 680px; margin: 30px auto;">
         <div class="modal-content" style="border-radius: 8px; overflow: hidden; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15); border: 1px solid #e2e8f0;">
-            <div class="modal-header" style="background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 12px 18px;">
-                <span id="tm_status_badge" class="label label-success pull-right" style="font-size: 11px; padding: 4px 8px; border-radius: 3px; margin-top: 2px;">
-                    Live
-                </span>
+            <div class="modal-header" style="background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px;">
                 <h4 class="modal-title" style="margin: 0; font-size: 15px; font-weight: 700; color: #1e293b; text-align: left;">
                     Live Traffic - <span id="tm_username">{$username}</span>
                 </h4>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <select id="tm_window_select" class="form-control input-sm" onchange="setTrafficWindow(this.value)" style="width: auto; height: 26px; padding: 2px 6px; font-size: 11px;">
+                        <option value="30">30 pts</option>
+                        <option value="60">60 pts</option>
+                        <option value="120">120 pts</option>
+                        <option value="200" selected>200 pts</option>
+                    </select>
+                    <span id="tm_status_badge" class="label label-success" style="font-size: 11px; padding: 4px 8px; border-radius: 3px;">
+                        Live
+                    </span>
+                </div>
             </div>
             <div class="modal-body" style="padding: 16px; background: #fafafa;">
+                <div id="tm_error_msg" class="alert alert-warning" style="display: none; padding: 6px 10px; margin-bottom: 10px; font-size: 12px;"></div>
                 <!-- Chart.js Graph Canvas -->
                 <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
                     <div style="position: relative; height: 190px; width: 100%;">
@@ -272,13 +281,23 @@ table th {
                     </div>
                 </div>
             </div>
-            <div class="modal-footer" style="padding: 10px 18px; background: #ffffff; border-top: 1px solid #e2e8f0;">
-                <button type="button" id="tm_resume_btn" class="btn btn-sm btn-primary" onclick="restartTrafficPolling()" style="font-weight: 600;">
-                    Restart Stream
-                </button>
-                <button type="button" class="btn btn-sm btn-default" data-dismiss="modal" style="font-weight: 600;">
-                    Close
-                </button>
+            <div class="modal-footer" style="padding: 10px 18px; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <button type="button" id="tm_pause_btn" class="btn btn-sm btn-warning" onclick="toggleTrafficPause()" style="font-weight: 600;">
+                        Pause
+                    </button>
+                    <button type="button" class="btn btn-sm btn-default" onclick="clearTrafficChart()" style="font-weight: 600;">
+                        Clear
+                    </button>
+                </div>
+                <div>
+                    <button type="button" id="tm_resume_btn" class="btn btn-sm btn-primary" onclick="restartTrafficPolling()" style="font-weight: 600;">
+                        Restart Stream
+                    </button>
+                    <button type="button" class="btn btn-sm btn-default" data-dismiss="modal" style="font-weight: 600;">
+                        Close
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -377,6 +396,7 @@ var tmPollMs = parseInt('{$trafficPollMs|default:200}') || 200;
 
 var tmState = {
     isOpen: false,
+    isPaused: false,
     isFetching: false,
     username: '',
     routerId: 0,
@@ -395,19 +415,22 @@ function openTrafficModal(username, routerId, service) {
     tmState.routerId = routerId;
     tmState.service = service || 'PPPoE';
     tmState.isOpen = true;
+    tmState.isPaused = false;
     tmState.isFetching = false;
     tmState.downloadHistory = [];
     tmState.uploadHistory = [];
     tmState.timeLabels = [];
 
     $('#tm_username').text(username);
+    $('#tm_error_msg').hide().text('');
+    $('#tm_pause_btn').text('Pause').removeClass('btn-success').addClass('btn-warning');
     $('#tm_download_rate').text('0 bps');
     $('#tm_upload_rate').text('0 bps');
     $('#tm_download_state').text('(Live)');
     $('#tm_upload_state').text('(Live)');
     $('#tm_download_stats').text('Min: 0 bps | Avg: 0 bps | Max: 0 bps');
     $('#tm_upload_stats').text('Min: 0 bps | Avg: 0 bps | Max: 0 bps');
-    $('#tm_status_badge').removeClass('label-default').addClass('label-success').text('Live');
+    $('#tm_status_badge').removeClass('label-default label-warning label-danger').addClass('label-success').text('Live');
 
     $('#trafficModal').modal('show');
 
@@ -419,37 +442,86 @@ function openTrafficModal(username, routerId, service) {
 
 function closeTrafficModal() {
     tmState.isOpen = false;
+    tmState.isPaused = false;
     clearTimeout(tmState.pollTimeout);
     setTrafficStatusUI(false);
+}
+
+function setTrafficWindow(pts) {
+    var val = parseInt(pts, 10) || 200;
+    tmState.maxPoints = val;
+    while (tmState.downloadHistory.length > tmState.maxPoints) {
+        tmState.downloadHistory.shift();
+        tmState.uploadHistory.shift();
+        tmState.timeLabels.shift();
+    }
+    updateStatsSummary();
+    updateChartData();
+}
+
+function toggleTrafficPause() {
+    if (!tmState.isOpen) return;
+    tmState.isPaused = !tmState.isPaused;
+    if (tmState.isPaused) {
+        clearTimeout(tmState.pollTimeout);
+        $('#tm_pause_btn').text('Resume').removeClass('btn-warning').addClass('btn-success');
+        $('#tm_status_badge').removeClass('label-success label-danger').addClass('label-warning').text('Paused');
+        $('#tm_download_state').text('(Paused)');
+        $('#tm_upload_state').text('(Paused)');
+    } else {
+        $('#tm_pause_btn').text('Pause').removeClass('btn-success').addClass('btn-warning');
+        if (Date.now() >= tmState.endTime) {
+            tmState.endTime = Date.now() + 15000;
+        }
+        setTrafficStatusUI(true);
+        pollTrafficChained();
+    }
+}
+
+function clearTrafficChart() {
+    tmState.downloadHistory = [];
+    tmState.uploadHistory = [];
+    tmState.timeLabels = [];
+    $('#tm_download_rate').text('0 bps');
+    $('#tm_upload_rate').text('0 bps');
+    $('#tm_download_stats').text('Min: 0 bps | Avg: 0 bps | Max: 0 bps');
+    $('#tm_upload_stats').text('Min: 0 bps | Avg: 0 bps | Max: 0 bps');
+    updateChartData();
 }
 
 function restartTrafficPolling() {
     clearTimeout(tmState.pollTimeout);
     tmState.isOpen = true;
+    tmState.isPaused = false;
     tmState.isFetching = false;
     tmState.endTime = Date.now() + 15000; // 15-second background limit
+    $('#tm_error_msg').hide().text('');
+    $('#tm_pause_btn').text('Pause').removeClass('btn-success').addClass('btn-warning');
     setTrafficStatusUI(true);
 
     // Start chained polling
     pollTrafficChained();
 }
 
-function setTrafficStatusUI(isActive) {
+function setTrafficStatusUI(isActive, labelText, badgeClass) {
+    var badge = $('#tm_status_badge');
+    badge.removeClass('label-success label-default label-warning label-danger');
     if (isActive) {
-        $('#tm_status_badge').removeClass('label-default').addClass('label-success').text('Live');
+        badge.addClass('label-success').text('Live');
         $('#tm_download_state').text('(Live)');
         $('#tm_upload_state').text('(Live)');
-        $('#tm_resume_btn').removeClass('btn-success').addClass('btn-primary').text('Restart Monitor');
+        $('#tm_resume_btn').removeClass('btn-success').addClass('btn-primary').text('Restart Stream');
     } else {
-        $('#tm_status_badge').removeClass('label-success').addClass('label-default').text('Stopped');
-        $('#tm_download_state').text('(Stopped)');
-        $('#tm_upload_state').text('(Stopped)');
-        $('#tm_resume_btn').removeClass('btn-primary').addClass('btn-success').text('Restart Monitor');
+        var text = labelText || 'Stopped';
+        badge.addClass(badgeClass || 'label-default').text(text);
+        $('#tm_download_state').text('(' + text + ')');
+        $('#tm_upload_state').text('(' + text + ')');
+        $('#tm_resume_btn').removeClass('btn-primary').addClass('btn-success').text('Restart Stream');
     }
 }
 
 function pollTrafficChained() {
-    if (!tmState.isOpen) return;
+    if (!tmState.isOpen || tmState.isPaused) return;
     if (Date.now() >= tmState.endTime) {
         setTrafficStatusUI(false);
         return;
@@ -457,7 +529,6 @@ function pollTrafficChained() {
     if (tmState.isFetching) return;
 
     tmState.isFetching = true;
-    var reqStart = Date.now();
 
     $.ajax({
         url: '{$_url}plugin/data_usage_live_traffic',
@@ -469,7 +540,9 @@ function pollTrafficChained() {
         },
         dataType: 'json',
         success: function(res) {
-            if (res.status === 'success' && tmState.isOpen) {
+            if (!tmState.isOpen || tmState.isPaused) return;
+            if (res.status === 'success') {
+                $('#tm_error_msg').hide().text('');
                 if (res.poll_ms) {
                     tmPollMs = parseInt(res.poll_ms) || tmPollMs;
                 }
@@ -486,7 +559,7 @@ function pollTrafficChained() {
                 tmState.uploadHistory.push(upBps);
                 tmState.timeLabels.push(timeStr);
 
-                if (tmState.downloadHistory.length > tmState.maxPoints) {
+                while (tmState.downloadHistory.length > tmState.maxPoints) {
                     tmState.downloadHistory.shift();
                     tmState.uploadHistory.shift();
                     tmState.timeLabels.shift();
@@ -494,14 +567,23 @@ function pollTrafficChained() {
 
                 updateStatsSummary();
                 updateChartData();
+            } else {
+                var msg = (res && res.message) ? res.message : 'User offline or router unreachable.';
+                $('#tm_error_msg').text(msg).show();
+                setTrafficStatusUI(false, 'Offline', 'label-danger');
+                tmState.endTime = 0;
             }
+        },
+        error: function() {
+            if (!tmState.isOpen || tmState.isPaused) return;
+            $('#tm_error_msg').text('Connection error while polling traffic.').show();
+            setTrafficStatusUI(false, 'Error', 'label-danger');
         },
         complete: function() {
             tmState.isFetching = false;
-            if (tmState.isOpen && Date.now() < tmState.endTime) {
-                // Fixed gap between requests as configured in settings (e.g. 500ms)
+            if (tmState.isOpen && !tmState.isPaused && Date.now() < tmState.endTime) {
                 tmState.pollTimeout = setTimeout(pollTrafficChained, tmPollMs);
-            } else if (tmState.isOpen && Date.now() >= tmState.endTime) {
+            } else if (tmState.isOpen && !tmState.isPaused && Date.now() >= tmState.endTime && $('#tm_status_badge').text() === 'Live') {
                 setTrafficStatusUI(false);
             }
         }
@@ -567,7 +649,7 @@ function initChartJs() {
                     fill: true,
                     tension: 0.35,
                     borderWidth: 2.5,
-                    pointRadius: 2.5,
+                    pointRadius: 0,
                     pointHoverRadius: 5,
                     pointBackgroundColor: '#1d72b8'
                 },
@@ -579,7 +661,7 @@ function initChartJs() {
                     fill: true,
                     tension: 0.35,
                     borderWidth: 2.5,
-                    pointRadius: 2.5,
+                    pointRadius: 0,
                     pointHoverRadius: 5,
                     pointBackgroundColor: '#7e22ce'
                 }
@@ -635,6 +717,7 @@ function initChartJs() {
                 },
                 y: {
                     beginAtZero: true,
+                    suggestedMax: 1000,
                     grid: {
                         color: '#f1f5f9'
                     },

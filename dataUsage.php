@@ -44,6 +44,8 @@ foreach (['data_usage_webhook', 'data_usage_collector', 'data_usage_api', 'dataU
     }
 }
 
+register_hook('view_customer', 'data_usage_hook_view_customer');
+
 define('DATA_USAGE_PLUGIN_VERSION', '1.1.3');
 define('DATA_USAGE_DB_VERSION', '1.0.6');
 
@@ -1323,6 +1325,147 @@ function data_usage_view($template)
         $html .= $devScript;
     }
     echo $html;
+}
+
+function data_usage_hook_view_customer()
+{
+    global $ui, $routes, $customer;
+    if (!isset($ui) || !is_object($ui)) {
+        return;
+    }
+
+    $cust = $customer;
+    if (!$cust && !empty($routes['2'])) {
+        $cust = ORM::for_table('tbl_customers')->find_one($routes['2']);
+    }
+    if (!$cust || empty($cust['username'])) {
+        return;
+    }
+
+    data_usage_init_db();
+
+    $usernames = array_values(array_unique(array_filter([
+        trim((string) $cust['username']),
+        trim((string) ($cust['pppoe_username'] ?? '')),
+    ])));
+    if (empty($usernames)) {
+        return;
+    }
+
+    $activeSession = null;
+    $latestSession = null;
+    $routerUser = null;
+    $todayIn = 0;
+    $todayOut = 0;
+    $monthTotal = 0;
+    $routerName = '';
+
+    try {
+        $activeSession = ORM::for_table('tbl_data_usage_sessions')
+            ->where_in('username', $usernames)
+            ->where('status', 'active')
+            ->order_by_desc('last_seen')
+            ->find_one();
+
+        $latestSession = $activeSession ?: ORM::for_table('tbl_data_usage_sessions')
+            ->where_in('username', $usernames)
+            ->order_by_desc('last_seen')
+            ->find_one();
+
+        $routerUser = ORM::for_table('tbl_data_usage_router_users')
+            ->where_in('username', $usernames)
+            ->order_by_desc('last_synced')
+            ->find_one();
+
+        $today = date('Y-m-d');
+        $thirtyDaysAgo = date('Y-m-d', strtotime('-29 days'));
+
+        $todayRow = ORM::for_table('tbl_data_usage_daily')
+            ->select_expr('COALESCE(SUM(bytes_in), 0)', 'b_in')
+            ->select_expr('COALESCE(SUM(bytes_out), 0)', 'b_out')
+            ->where_in('username', $usernames)
+            ->where('usage_date', $today)
+            ->find_one();
+        if ($todayRow) {
+            $todayIn = (float) $todayRow->b_in;
+            $todayOut = (float) $todayRow->b_out;
+        }
+
+        $monthRow = ORM::for_table('tbl_data_usage_daily')
+            ->select_expr('COALESCE(SUM(total_bytes), 0)', 'b_total')
+            ->where_in('username', $usernames)
+            ->where_gte('usage_date', $thirtyDaysAgo)
+            ->find_one();
+        if ($monthRow) {
+            $monthTotal = (float) $monthRow->b_total;
+        }
+
+        $rId = $latestSession ? (int) $latestSession->router_id : ($routerUser ? (int) $routerUser->router_id : 0);
+        if ($rId > 0) {
+            $rObj = ORM::for_table('tbl_routers')->find_one($rId);
+            if ($rObj) {
+                $routerName = $rObj->name;
+            }
+        }
+    } catch (Exception $e) {
+        return;
+    }
+
+    $isOnline = (bool) $activeSession;
+    $targetUser = $latestSession ? $latestSession->username : ($routerUser ? $routerUser->username : $usernames[0]);
+    $targetRouterId = $latestSession ? (int) $latestSession->router_id : ($routerUser ? (int) $routerUser->router_id : 0);
+    $service = $latestSession ? $latestSession->service : ($routerUser ? $routerUser->service : '-');
+    $ipAddr = $latestSession && !empty($latestSession->ip_address) ? $latestSession->ip_address : '-';
+    $macAddr = ($latestSession && !empty($latestSession->mac_address))
+        ? $latestSession->mac_address
+        : (($routerUser && !empty($routerUser->mac_address)) ? $routerUser->mac_address : '-');
+    $lastSeen = $latestSession && !empty($latestSession->last_seen) ? $latestSession->last_seen : '-';
+    $uptime = $latestSession && !empty($latestSession->uptime_seconds) ? data_usage_format_uptime((int) $latestSession->uptime_seconds) : '-';
+    $sessTotal = $latestSession ? data_usage_format_bytes((float) $latestSession->total_bytes) : '0 B';
+    $todayFmt = data_usage_format_bytes($todayIn + $todayOut)
+        . ' (Up: ' . data_usage_format_bytes($todayIn) . ' / Down: ' . data_usage_format_bytes($todayOut) . ')';
+    $monthFmt = data_usage_format_bytes($monthTotal);
+    $detailsUrl = getUrl('plugin/data_usage_user&username=' . urlencode($targetUser) . ($targetRouterId > 0 ? '&router_id=' . $targetRouterId : ''));
+
+    $badgeClass = $isOnline ? 'label-success' : 'label-default';
+    $badgeText = $isOnline ? 'Online' : 'Offline';
+
+    $e = function ($v) {
+        return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+    };
+
+    $cardHtml = '<div class="panel panel-default cv-card" id="du-customer-connection-card" style="margin-bottom:20px;">'
+        . '<div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">'
+        . '<span><i class="fa fa-area-chart"></i> <strong>Connection &amp; Data Usage</strong> <span class="label ' . $badgeClass . '" style="margin-left:6px;">' . $badgeText . '</span></span>'
+        . '<a href="' . $e($detailsUrl) . '" class="btn btn-xs btn-primary"><i class="fa fa-line-chart"></i> Full Usage &amp; Live Traffic</a>'
+        . '</div>'
+        . '<div class="panel-body" style="padding:12px 15px;">'
+        . '<div class="row" style="font-size:13px;">'
+        . '<div class="col-sm-6 col-md-4" style="margin-bottom:8px;"><span class="text-muted">Service / Router:</span><br><strong>' . $e($service) . '</strong>' . ($routerName !== '' ? ' &middot; ' . $e($routerName) : '') . '</div>'
+        . '<div class="col-sm-6 col-md-4" style="margin-bottom:8px;"><span class="text-muted">IP Address:</span><br><code>' . $e($ipAddr) . '</code></div>'
+        . '<div class="col-sm-6 col-md-4" style="margin-bottom:8px;"><span class="text-muted">MAC Address:</span><br><code>' . $e($macAddr) . '</code></div>'
+        . '<div class="col-sm-6 col-md-4" style="margin-bottom:8px;"><span class="text-muted">Session Duration / Usage:</span><br><strong>' . $e($uptime) . '</strong> &middot; ' . $e($sessTotal) . '</div>'
+        . '<div class="col-sm-6 col-md-4" style="margin-bottom:8px;"><span class="text-muted">Today Usage:</span><br><strong>' . $e($todayFmt) . '</strong></div>'
+        . '<div class="col-sm-6 col-md-4" style="margin-bottom:8px;"><span class="text-muted">30-Day Usage / Last Seen:</span><br><strong>' . $e($monthFmt) . '</strong> &middot; <small class="text-muted">' . $e($lastSeen) . '</small></div>'
+        . '</div></div></div>';
+
+    $payloadJson = json_encode($cardHtml);
+
+    $ui->registerFilter('output', function ($output, $template) use ($payloadJson) {
+        if (stripos($output, '</body>') === false || strpos($output, 'du-customer-connection-card') !== false) {
+            return $output;
+        }
+        $script = '<script>(function(){'
+            . 'var html=' . $payloadJson . ';'
+            . 'var wrap=document.createElement("div");wrap.innerHTML=html;'
+            . 'var card=wrap.firstChild;'
+            . 'var tabs=document.querySelector(".cv-tabs");'
+            . 'if(tabs&&tabs.closest(".cv-card")){var c=tabs.closest(".cv-card");c.parentNode.insertBefore(card,c);return;}'
+            . 'var col=document.querySelector(".content .row > div[class*=\"col-md-8\"], .content .row > div[class*=\"col-lg-8\"], .content");'
+            . 'if(col){col.insertBefore(card,col.firstChild);}'
+            . '})();</script>';
+        return str_ireplace('</body>', $script . '</body>', $output);
+    });
 }
 
 /**
