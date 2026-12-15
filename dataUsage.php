@@ -1426,50 +1426,155 @@ function data_usage_hook_view_customer()
         ? $latestSession->mac_address
         : (($routerUser && !empty($routerUser->mac_address)) ? $routerUser->mac_address : '-');
     $lastSeen = $latestSession && !empty($latestSession->last_seen) ? $latestSession->last_seen : '-';
-    $uptime = $latestSession && !empty($latestSession->uptime_seconds) ? data_usage_format_uptime((int) $latestSession->uptime_seconds) : '-';
+    $uptime = '-';
+    if ($latestSession) {
+        if (!empty($latestSession->uptime)) {
+            $uptimeSecs = data_usage_uptime_to_seconds($latestSession->uptime);
+            $uptime = $uptimeSecs > 0 ? data_usage_format_uptime($uptimeSecs) : $latestSession->uptime;
+        } elseif (!empty($latestSession->start_time)) {
+            $endTs = $isOnline ? time() : (!empty($latestSession->closed_time) ? strtotime($latestSession->closed_time) : strtotime($latestSession->last_seen));
+            $startTs = strtotime($latestSession->start_time);
+            if ($startTs && $endTs && $endTs >= $startTs) {
+                $uptime = data_usage_format_uptime($endTs - $startTs);
+            }
+        }
+    }
     $sessTotal = $latestSession ? data_usage_format_bytes((float) $latestSession->total_bytes) : '0 B';
-    $todayFmt = data_usage_format_bytes($todayIn + $todayOut)
-        . ' (Up: ' . data_usage_format_bytes($todayIn) . ' / Down: ' . data_usage_format_bytes($todayOut) . ')';
+    $todayTotalFmt = data_usage_format_bytes($todayIn + $todayOut);
+    $todaySplitFmt = '↑ ' . data_usage_format_bytes($todayIn) . ' · ↓ ' . data_usage_format_bytes($todayOut);
     $monthFmt = data_usage_format_bytes($monthTotal);
     $detailsUrl = getUrl('plugin/data_usage_user&username=' . urlencode($targetUser) . ($targetRouterId > 0 ? '&router_id=' . $targetRouterId : ''));
+    $liveStatusUrl = getUrl('plugin/data_usage_live_status');
+    $liveTrafficUrl = getUrl('plugin/data_usage_live_traffic');
+    $pollMs = data_usage_get_traffic_poll_ms();
 
     $badgeClass = $isOnline ? 'label-success' : 'label-default';
     $badgeText = $isOnline ? 'Online' : 'Offline';
+    $metaLine = $service . ($routerName !== '' ? ' · ' . $routerName : '');
 
     $e = function ($v) {
         return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
     };
 
+    $actionBtns = '';
+    if ($targetRouterId > 0) {
+        $actionBtns .= '<button type="button" id="du-cv-refresh-btn" class="btn btn-xs btn-default" title="Refresh from router"><i class="fa fa-refresh"></i> Refresh</button> '
+            . '<button type="button" id="du-cv-traffic-btn" class="btn btn-xs btn-info"><i class="fa fa-tachometer"></i> Live Traffic</button> ';
+    }
+    $actionBtns .= '<a href="' . $e($detailsUrl) . '" class="btn btn-xs btn-primary"><i class="fa fa-line-chart"></i> Full Usage</a>';
+
     $cardHtml = '<div class="cv-card panel panel-default" id="du-customer-connection-card" style="margin-bottom:20px;">'
         . '<div class="cv-card-header panel-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">'
-        . '<h4 class="cv-card-title" style="margin:0;"><i class="fa fa-plug text-primary"></i> Connection Details <span class="label ' . $badgeClass . '" style="margin-left:6px;font-size:11px;">' . $badgeText . '</span></h4>'
-        . '<a href="' . $e($detailsUrl) . '" class="btn btn-xs btn-primary"><i class="fa fa-line-chart"></i> Full Usage &amp; Live Traffic</a>'
+        . '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;">'
+        . '<h4 class="cv-card-title" style="margin:0;"><i class="fa fa-plug text-primary"></i> Connection Details</h4>'
+        . '<span id="du-cv-badge" class="label ' . $badgeClass . '" style="font-size:11px;">' . $badgeText . '</span>'
+        . '<small id="du-cv-meta" class="text-muted">' . $e($metaLine) . '</small>'
+        . '</div>'
+        . '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' . $actionBtns . '</div>'
         . '</div>'
         . '<div class="cv-card-body panel-body" style="padding:14px 16px;">'
-        . '<div class="row" style="font-size:13px;">'
-        . '<div class="col-sm-6 col-md-4" style="margin-bottom:10px;"><span class="text-muted">Service / Router:</span><br><strong>' . $e($service) . '</strong>' . ($routerName !== '' ? ' &middot; ' . $e($routerName) : '') . '</div>'
-        . '<div class="col-sm-6 col-md-4" style="margin-bottom:10px;"><span class="text-muted">IP Address:</span><br><code>' . $e($ipAddr) . '</code></div>'
-        . '<div class="col-sm-6 col-md-4" style="margin-bottom:10px;"><span class="text-muted">MAC Address:</span><br><code>' . $e($macAddr) . '</code></div>'
-        . '<div class="col-sm-6 col-md-4" style="margin-bottom:10px;"><span class="text-muted">Session Duration / Usage:</span><br><strong>' . $e($uptime) . '</strong> &middot; ' . $e($sessTotal) . '</div>'
-        . '<div class="col-sm-6 col-md-4" style="margin-bottom:10px;"><span class="text-muted">Today Usage:</span><br><strong>' . $e($todayFmt) . '</strong></div>'
-        . '<div class="col-sm-6 col-md-4" style="margin-bottom:10px;"><span class="text-muted">30-Day Usage / Last Seen:</span><br><strong>' . $e($monthFmt) . '</strong> &middot; <small class="text-muted">' . $e($lastSeen) . '</small></div>'
-        . '</div></div></div>';
+        . '<div class="row">'
+        . '<div class="col-xs-6 col-sm-3" style="margin-bottom:4px;">'
+        . '<div class="text-muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.3px;">IP / MAC</div>'
+        . '<div id="du-cv-ip" style="font-weight:600;font-size:13px;font-family:monospace;margin-top:2px;">' . $e($ipAddr) . '</div>'
+        . '<div id="du-cv-mac" class="text-muted" style="font-size:11px;font-family:monospace;">' . $e($macAddr) . '</div>'
+        . '</div>'
+        . '<div class="col-xs-6 col-sm-3" style="margin-bottom:4px;">'
+        . '<div id="du-cv-uptime-label" class="text-muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.3px;">' . ($isOnline ? 'Uptime' : 'Last Session') . '</div>'
+        . '<div id="du-cv-uptime" style="font-weight:600;font-size:14px;margin-top:2px;">' . $e($uptime) . '</div>'
+        . '<div id="du-cv-seen" class="text-muted" style="font-size:11px;">Seen ' . $e($lastSeen) . '</div>'
+        . '</div>'
+        . '<div class="col-xs-6 col-sm-3" style="margin-bottom:4px;">'
+        . '<div class="text-muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.3px;">Today</div>'
+        . '<div style="font-weight:600;font-size:14px;margin-top:2px;">' . $e($todayTotalFmt) . '</div>'
+        . '<div class="text-muted" style="font-size:11px;">' . $e($todaySplitFmt) . '</div>'
+        . '</div>'
+        . '<div class="col-xs-6 col-sm-3" style="margin-bottom:4px;">'
+        . '<div class="text-muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.3px;">30 Days</div>'
+        . '<div style="font-weight:600;font-size:14px;margin-top:2px;">' . $e($monthFmt) . '</div>'
+        . '<div id="du-cv-session" class="text-muted" style="font-size:11px;">Session: ' . $e($sessTotal) . '</div>'
+        . '</div>'
+        . '</div>'
+        . '<div id="du-cv-traffic-box" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid #e5e7eb;">'
+        . '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">'
+        . '<div style="display:flex;align-items:center;gap:14px;font-size:13px;">'
+        . '<span><strong style="color:#1d72b8;">↓ <span id="du-cv-dl">0 bps</span></strong></span>'
+        . '<span><strong style="color:#7e22ce;">↑ <span id="du-cv-ul">0 bps</span></strong></span>'
+        . '<span id="du-cv-tstate" class="text-muted" style="font-size:11px;"></span>'
+        . '</div>'
+        . '<button type="button" id="du-cv-tstop" class="btn btn-xs btn-default">Stop</button>'
+        . '</div>'
+        . '<div style="position:relative;height:110px;width:100%;"><canvas id="du-cv-chart"></canvas></div>'
+        . '</div>'
+        . '</div></div>';
 
-    $payloadJson = json_encode($cardHtml);
+    $cfgJson = json_encode([
+        'html'       => $cardHtml,
+        'statusUrl'  => $liveStatusUrl,
+        'trafficUrl' => $liveTrafficUrl,
+        'routerId'   => $targetRouterId,
+        'username'   => $targetUser,
+        'service'    => ($service !== '-' ? $service : 'PPPoE'),
+        'pollMs'     => $pollMs,
+    ]);
 
-    $ui->registerFilter('output', function ($output, $template) use ($payloadJson) {
+    $ui->registerFilter('output', function ($output, $template) use ($cfgJson) {
         if (stripos($output, '</body>') === false || strpos($output, 'du-customer-connection-card') !== false) {
             return $output;
         }
         $script = '<script>(function(){function mount(){'
             . 'if(document.getElementById("du-customer-connection-card"))return;'
-            . 'var html=' . $payloadJson . ';'
-            . 'var wrap=document.createElement("div");wrap.innerHTML=html;'
+            . 'var cfg=' . $cfgJson . ';'
+            . 'var wrap=document.createElement("div");wrap.innerHTML=cfg.html;'
             . 'var card=wrap.firstChild;'
             . 'var tabs=document.querySelector(".cv-tabs");'
-            . 'if(tabs&&tabs.closest(".cv-card")){var c=tabs.closest(".cv-card");c.parentNode.insertBefore(card,c);return;}'
-            . 'var col=document.querySelector(".content .row > div[class*=\"col-md-8\"], .content .row > div[class*=\"col-lg-8\"], .content");'
-            . 'if(col){col.insertBefore(card,col.firstChild);}'
+            . 'if(tabs&&tabs.closest(".cv-card")){var c=tabs.closest(".cv-card");c.parentNode.insertBefore(card,c);}'
+            . 'else{var col=document.querySelector(".content .row > div[class*=\"col-md-8\"], .content .row > div[class*=\"col-lg-8\"], .content");if(col)col.insertBefore(card,col.firstChild);}'
+            . 'var rBtn=document.getElementById("du-cv-refresh-btn");'
+            . 'if(rBtn){rBtn.addEventListener("click",function(){'
+            . 'rBtn.disabled=true;var ic=rBtn.querySelector("i");if(ic)ic.classList.add("fa-spin");'
+            . 'fetch(cfg.statusUrl+"&router_id="+encodeURIComponent(cfg.routerId)+"&username="+encodeURIComponent(cfg.username)+"&service=all",{credentials:"same-origin"})'
+            . '.then(function(r){return r.json();}).then(function(d){'
+            . 'if(!d||d.status!=="success")return;'
+            . 'var b=document.getElementById("du-cv-badge"),ul=document.getElementById("du-cv-uptime-label");'
+            . 'if(b){b.className="label "+(d.online?"label-success":"label-default");b.textContent=d.online?"Online":"Offline";}'
+            . 'if(ul)ul.textContent=d.online?"Uptime":"Last Session";'
+            . 'if(d.ip)document.getElementById("du-cv-ip").textContent=d.ip;'
+            . 'if(d.mac)document.getElementById("du-cv-mac").textContent=d.mac;'
+            . 'if(d.uptime)document.getElementById("du-cv-uptime").textContent=d.uptime;'
+            . 'if(d.total)document.getElementById("du-cv-session").textContent="Session: "+d.total;'
+            . 'if(d.service)cfg.service=d.service;'
+            . 'document.getElementById("du-cv-seen").textContent="Just now";'
+            . '}).catch(function(){}).finally(function(){rBtn.disabled=false;if(ic)ic.classList.remove("fa-spin");});'
+            . '});}'
+            . 'var tBtn=document.getElementById("du-cv-traffic-btn"),tBox=document.getElementById("du-cv-traffic-box"),tStop=document.getElementById("du-cv-tstop");'
+            . 'var tTimer=null,tRunning=false,tEnd=0,tChart=null,dl=[],ul=[],lbl=[];'
+            . 'function stopT(msg){tRunning=false;clearTimeout(tTimer);var st=document.getElementById("du-cv-tstate");if(st)st.textContent=msg||"Stopped";if(tBtn)tBtn.innerHTML="<i class=\\"fa fa-tachometer\\"></i> Live Traffic";}'
+            . 'function ensureChart(){if(tChart||typeof Chart==="undefined")return;var cv=document.getElementById("du-cv-chart");if(!cv)return;'
+            . 'tChart=new Chart(cv.getContext("2d"),{type:"line",data:{labels:lbl,datasets:['
+            . '{label:"Down",data:dl,borderColor:"#1d72b8",backgroundColor:"rgba(29,114,184,0.12)",fill:true,tension:0.35,borderWidth:2,pointRadius:0},'
+            . '{label:"Up",data:ul,borderColor:"#7e22ce",backgroundColor:"rgba(126,34,206,0.12)",fill:true,tension:0.35,borderWidth:2,pointRadius:0}'
+            . ']},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:5,font:{size:10}}},y:{beginAtZero:true,suggestedMax:1000,ticks:{maxTicksLimit:4,font:{size:10}}}}}});}'
+            . 'function pollT(){if(!tRunning)return;if(Date.now()>=tEnd){stopT("Paused (30s limit)");return;}'
+            . 'fetch(cfg.trafficUrl+"&router_id="+encodeURIComponent(cfg.routerId)+"&username="+encodeURIComponent(cfg.username)+"&service="+encodeURIComponent(cfg.service),{credentials:"same-origin"})'
+            . '.then(function(r){return r.json();}).then(function(d){if(!tRunning)return;'
+            . 'if(d&&d.status==="success"){'
+            . 'document.getElementById("du-cv-dl").textContent=d.download_fmt||"0 bps";'
+            . 'document.getElementById("du-cv-ul").textContent=d.upload_fmt||"0 bps";'
+            . 'document.getElementById("du-cv-tstate").textContent=d.online?"Live":"Offline";'
+            . 'dl.push(parseFloat(d.download_bps)||0);ul.push(parseFloat(d.upload_bps)||0);lbl.push(new Date().toLocaleTimeString([],{hour12:false}));'
+            . 'if(dl.length>60){dl.shift();ul.shift();lbl.shift();}if(tChart)tChart.update("none");'
+            . 'if(d.poll_ms)cfg.pollMs=parseInt(d.poll_ms,10)||cfg.pollMs;'
+            . '}else{stopT((d&&d.message)||"Offline");return;}'
+            . 'if(tRunning)tTimer=setTimeout(pollT,cfg.pollMs);'
+            . '}).catch(function(){stopT("Error");});}'
+            . 'if(tBtn&&tBox){tBtn.addEventListener("click",function(){'
+            . 'if(tRunning){stopT("Stopped");return;}'
+            . 'tBox.style.display="block";ensureChart();tRunning=true;tEnd=Date.now()+30000;'
+            . 'tBtn.innerHTML="<i class=\\"fa fa-stop\\"></i> Stop Traffic";'
+            . 'document.getElementById("du-cv-tstate").textContent="Connecting...";pollT();'
+            . '});}'
+            . 'if(tStop){tStop.addEventListener("click",function(){stopT("Stopped");});}'
             . '}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",mount);}else{mount();}'
             . '})();</script>';
         return str_ireplace('</body>', $script . '</body>', $output);
