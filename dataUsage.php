@@ -10,28 +10,39 @@
 
 use PEAR2\Net\RouterOS;
 
-// Register Admin Menu
 register_menu("Data Usage", true, "data_usage_admin", "AFTER_REPORTS", "fa fa-area-chart", '', 'info', ['SuperAdmin', 'Admin']);
-register_menu("", true, "data_usage_history", "", "", '', '', ['SuperAdmin', 'Admin']);
-register_menu("", true, "data_usage_user", "", "", '', '', ['SuperAdmin', 'Admin']);
-register_menu("", true, "data_usage_scripts", "", "", '', '', ['SuperAdmin', 'Admin']);
-register_menu("", true, "data_usage_logs", "", "", '', '', ['SuperAdmin', 'Admin']);
-register_menu("", true, "data_usage_clear_logs", "", "", '', '', ['SuperAdmin', 'Admin']);
-register_menu("", true, "data_usage_sync", "", "", '', '', ['SuperAdmin', 'Admin']);
-register_menu("", true, "data_usage_export", "", "", '', '', ['SuperAdmin', 'Admin']);
-register_menu("", true, "data_usage_disconnect", "", "", '', '', ['SuperAdmin', 'Admin']);
-register_menu("", true, "data_usage_install_poller", "", "", '', '', ['SuperAdmin', 'Admin']);
-register_menu("", true, "data_usage_remove_poller", "", "", '', '', ['SuperAdmin', 'Admin']);
-register_menu("", true, "data_usage_manage_profile_scripts", "", "", '', '', ['SuperAdmin', 'Admin']);
-register_menu("", true, "data_usage_live_status", "", "", '', '', ['SuperAdmin', 'Admin']);
-register_menu("", true, "data_usage_async_routers_status", "", "", '', '', ['SuperAdmin', 'Admin']);
-register_menu("", true, "data_usage_live_traffic", "", "", '', '', ['SuperAdmin', 'Admin']);
 
-// Register Public Webhook & API Endpoints
-register_menu("", false, "data_usage_webhook", "", "");
-register_menu("", false, "data_usage_collector", "", "");
-register_menu("", false, "data_usage_api", "", "");
-register_menu("", false, "dataUsage_webhook", "", "");
+$data_usage_admin_routes = [
+    'data_usage_history',
+    'data_usage_user',
+    'data_usage_scripts',
+    'data_usage_logs',
+    'data_usage_clear_logs',
+    'data_usage_sync',
+    'data_usage_export',
+    'data_usage_disconnect',
+    'data_usage_install_poller',
+    'data_usage_remove_poller',
+    'data_usage_manage_profile_scripts',
+    'data_usage_live_status',
+    'data_usage_async_routers_status',
+    'data_usage_live_traffic',
+];
+foreach ($data_usage_admin_routes as $fn) {
+    if (function_exists('register_route')) {
+        register_route($fn, 'admin');
+    } else {
+        register_menu("", true, $fn, "", "", '', '', ['SuperAdmin', 'Admin']);
+    }
+}
+
+foreach (['data_usage_webhook', 'data_usage_collector', 'data_usage_api', 'dataUsage_webhook'] as $fn) {
+    if (function_exists('register_route')) {
+        register_route($fn, 'public');
+    } else {
+        register_menu("", false, $fn, "", "");
+    }
+}
 
 define('DATA_USAGE_PLUGIN_VERSION', '1.1.3');
 define('DATA_USAGE_DB_VERSION', '1.0.6');
@@ -207,6 +218,16 @@ function data_usage_batch_customers(array $usernames)
         }
     } catch (Exception $e) {}
     return $map;
+}
+
+function data_usage_json(array $payload, int $statusCode = 200)
+{
+    if ($statusCode !== 200) {
+        http_response_code($statusCode);
+    }
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($payload);
+    exit;
 }
 
 /**
@@ -509,7 +530,6 @@ function data_usage_webhook()
     $txBytes   = (float)($_POST['tx'] ?? $_POST['bytes_in'] ?? $json['tx'] ?? $json['bytes_in'] ?? 0);
     $rxBytes   = (float)($_POST['rx'] ?? $_POST['bytes_out'] ?? $json['rx'] ?? $json['bytes_out'] ?? 0);
 
-    // Resolve Router Name
     $routerName = '';
     if ($routerId > 0) {
         $rObj = ORM::for_table('tbl_routers')->find_one($routerId);
@@ -519,7 +539,6 @@ function data_usage_webhook()
     $now = date('Y-m-d H:i:s');
     $today = date('Y-m-d');
 
-    // ─── 1. ACTION: SESSION-START (Instant Connect Trigger) ───
     if ($action === 'session-start' || $action === 'connect' || $action === 'login') {
         if (empty($username)) {
             echo json_encode(['status' => 'error', 'message' => 'username is required']);
@@ -610,7 +629,6 @@ function data_usage_webhook()
         exit;
     }
 
-    // ─── 2. ACTION: SESSION-END (Instant Disconnect Trigger) ───
     if ($action === 'session-end' || $action === 'disconnect' || $action === 'logout') {
         if (empty($username) && empty($rawSid)) {
             echo json_encode(['status' => 'error', 'message' => 'username or session_id is required']);
@@ -705,7 +723,6 @@ function data_usage_webhook()
         exit;
     }
 
-    // ─── 3. ACTION: BATCH-SYNC (dataUsagePoller 2-Minute Script) ───
     $rawBatch = $json['batch'] ?? $_POST['batch'] ?? null;
     if ($action === 'batch-sync' || !empty($rawBatch)) {
         $batch = is_array($rawBatch) ? $rawBatch : (is_string($rawBatch) ? json_decode($rawBatch, true) : []);
@@ -852,7 +869,6 @@ function data_usage_webhook()
         exit;
     }
 
-    // ─── 4. SINGLE-SYNC / LEGACY POLLED PUSH ───
     if (!empty($username)) {
         $sId = $sessionId ?: ($mac ?: $username);
 
@@ -969,12 +985,15 @@ function data_usage_get_mikrotik_client($router, $timeout = 6.0)
         return null;
     }
     try {
+        if (class_exists('RouterAddress') && method_exists('Mikrotik', 'getClient')) {
+            return Mikrotik::getClient($router->ip_address, $router->username, $router->password, null, (int) ceil($timeout));
+        }
         $ip = $router->ip_address;
         $iport = explode(":", $ip);
         $host = $iport[0];
-        $port = !empty($iport[1]) ? (int)$iport[1] : null;
+        $port = !empty($iport[1]) ? (int) $iport[1] : null;
 
-        return new RouterOS\Client($host, $router->username, $router->password, $port, false, (double)$timeout);
+        return new RouterOS\Client($host, $router->username, $router->password, $port, false, (double) $timeout);
     } catch (Exception $e) {
         return null;
     }
@@ -1171,24 +1190,12 @@ function data_usage_get_direct_live_sessions($router)
             }
         } catch (Exception $eHs) {}
 
-        // Batch fetch customer fullnames in 1 single fast query for online users only
-        $activeUsernames = array_unique(array_filter(array_column($sessions, 'username')));
-        if (!empty($activeUsernames)) {
-            try {
-                $custRows = ORM::for_table('tbl_customers')
-                    ->select_many('username', 'fullname')
-                    ->where_in('username', array_values($activeUsernames))
-                    ->find_array();
-                $custMap = [];
-                foreach ($custRows as $cr) {
-                    $custMap[strtolower($cr['username'])] = $cr['fullname'];
-                }
-                foreach ($sessions as &$s) {
-                    $uLower = strtolower($s['username']);
-                    $s['fullname'] = $custMap[$uLower] ?? '';
-                }
-                unset($s);
-            } catch (Exception $eCust) {}
+        $custMap = data_usage_batch_customers(array_column($sessions, 'username'));
+        if (!empty($custMap)) {
+            foreach ($sessions as &$s) {
+                $s['fullname'] = $custMap[strtolower($s['username'])] ?? '';
+            }
+            unset($s);
         }
     } catch (Exception $e) {}
 
@@ -2333,26 +2340,21 @@ function data_usage_live_status()
     data_usage_require_admin();
     session_write_close();
     data_usage_init_db();
-    header('Content-Type: application/json; charset=utf-8');
 
     $username = trim($_POST['username'] ?? $_GET['username'] ?? '');
     $routerId = (int)($_POST['router_id'] ?? $_GET['router_id'] ?? 0);
     $service  = trim($_POST['service'] ?? $_GET['service'] ?? 'PPPoE');
 
     if (empty($username) || $routerId <= 0) {
-        echo json_encode(['status' => 'error', 'message' => 'Username and target Router required']);
-        exit;
+        data_usage_json(['status' => 'error', 'message' => 'Username and target Router required']);
     }
 
     $router = ORM::for_table('tbl_routers')->where('enabled', '1')->find_one($routerId);
     if (!$router) {
-        echo json_encode(['status' => 'error', 'message' => 'Router not found or disabled']);
-        exit;
+        data_usage_json(['status' => 'error', 'message' => 'Router not found or disabled']);
     }
 
-    $res = data_usage_query_live_user_status($router, $username, $service);
-    echo json_encode($res);
-    exit;
+    data_usage_json(data_usage_query_live_user_status($router, $username, $service));
 }
 
 function data_usage_query_live_user_status($router, $username, $service = 'all')
@@ -2689,7 +2691,6 @@ function data_usage_async_routers_status()
 {
     data_usage_require_admin();
     session_write_close();
-    header('Content-Type: application/json; charset=utf-8');
 
     $routerId = isset($_REQUEST['router_id']) ? (int)$_REQUEST['router_id'] : 0;
     $routersQuery = ORM::for_table('tbl_routers')->where('enabled', '1');
@@ -2700,15 +2701,13 @@ function data_usage_async_routers_status()
 
     $results = [];
     foreach ($routers as $r) {
-        $status = data_usage_get_router_monitor_data($r);
-        $results[$r->id] = $status;
+        $results[$r->id] = data_usage_get_router_monitor_data($r);
     }
 
-    echo json_encode([
+    data_usage_json([
         'status'  => 'success',
         'routers' => $results
     ]);
-    exit;
 }
 
 /**
@@ -2729,8 +2728,7 @@ function data_usage_live_traffic()
     $service  = isset($_REQUEST['service']) ? trim((string)$_REQUEST['service']) : 'PPPoE';
 
     if ($routerId <= 0 || empty($username)) {
-        echo json_encode(['status' => 'error', 'message' => 'Invalid router or username']);
-        exit;
+        data_usage_json(['status' => 'error', 'message' => 'Invalid router or username']);
     }
 
     $router = ORM::for_table('tbl_routers')->where('enabled', '1')->find_one($routerId);
