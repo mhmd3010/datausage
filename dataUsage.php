@@ -192,6 +192,12 @@ function data_usage_get_webhook_token()
     return trim((string) data_usage_get_config('data_usage_webhook_token', ''));
 }
 
+function data_usage_get_traffic_poll_ms()
+{
+    $val = (int) data_usage_get_config('data_usage_traffic_poll_ms', '1000');
+    return max(200, min(10000, $val));
+}
+
 function data_usage_webhook_url($appUrl = null)
 {
     $base = rtrim($appUrl !== null ? $appUrl : APP_URL, '/') . '/?_route=plugin/data_usage_webhook';
@@ -1434,19 +1440,19 @@ function data_usage_hook_view_customer()
         return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
     };
 
-    $cardHtml = '<div class="panel panel-default cv-card" id="du-customer-connection-card" style="margin-bottom:20px;">'
-        . '<div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">'
-        . '<span><i class="fa fa-area-chart"></i> <strong>Connection &amp; Data Usage</strong> <span class="label ' . $badgeClass . '" style="margin-left:6px;">' . $badgeText . '</span></span>'
+    $cardHtml = '<div class="cv-card panel panel-default" id="du-customer-connection-card" style="margin-bottom:20px;">'
+        . '<div class="cv-card-header panel-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">'
+        . '<h4 class="cv-card-title" style="margin:0;"><i class="fa fa-plug text-primary"></i> Connection Details <span class="label ' . $badgeClass . '" style="margin-left:6px;font-size:11px;">' . $badgeText . '</span></h4>'
         . '<a href="' . $e($detailsUrl) . '" class="btn btn-xs btn-primary"><i class="fa fa-line-chart"></i> Full Usage &amp; Live Traffic</a>'
         . '</div>'
-        . '<div class="panel-body" style="padding:12px 15px;">'
+        . '<div class="cv-card-body panel-body" style="padding:14px 16px;">'
         . '<div class="row" style="font-size:13px;">'
-        . '<div class="col-sm-6 col-md-4" style="margin-bottom:8px;"><span class="text-muted">Service / Router:</span><br><strong>' . $e($service) . '</strong>' . ($routerName !== '' ? ' &middot; ' . $e($routerName) : '') . '</div>'
-        . '<div class="col-sm-6 col-md-4" style="margin-bottom:8px;"><span class="text-muted">IP Address:</span><br><code>' . $e($ipAddr) . '</code></div>'
-        . '<div class="col-sm-6 col-md-4" style="margin-bottom:8px;"><span class="text-muted">MAC Address:</span><br><code>' . $e($macAddr) . '</code></div>'
-        . '<div class="col-sm-6 col-md-4" style="margin-bottom:8px;"><span class="text-muted">Session Duration / Usage:</span><br><strong>' . $e($uptime) . '</strong> &middot; ' . $e($sessTotal) . '</div>'
-        . '<div class="col-sm-6 col-md-4" style="margin-bottom:8px;"><span class="text-muted">Today Usage:</span><br><strong>' . $e($todayFmt) . '</strong></div>'
-        . '<div class="col-sm-6 col-md-4" style="margin-bottom:8px;"><span class="text-muted">30-Day Usage / Last Seen:</span><br><strong>' . $e($monthFmt) . '</strong> &middot; <small class="text-muted">' . $e($lastSeen) . '</small></div>'
+        . '<div class="col-sm-6 col-md-4" style="margin-bottom:10px;"><span class="text-muted">Service / Router:</span><br><strong>' . $e($service) . '</strong>' . ($routerName !== '' ? ' &middot; ' . $e($routerName) : '') . '</div>'
+        . '<div class="col-sm-6 col-md-4" style="margin-bottom:10px;"><span class="text-muted">IP Address:</span><br><code>' . $e($ipAddr) . '</code></div>'
+        . '<div class="col-sm-6 col-md-4" style="margin-bottom:10px;"><span class="text-muted">MAC Address:</span><br><code>' . $e($macAddr) . '</code></div>'
+        . '<div class="col-sm-6 col-md-4" style="margin-bottom:10px;"><span class="text-muted">Session Duration / Usage:</span><br><strong>' . $e($uptime) . '</strong> &middot; ' . $e($sessTotal) . '</div>'
+        . '<div class="col-sm-6 col-md-4" style="margin-bottom:10px;"><span class="text-muted">Today Usage:</span><br><strong>' . $e($todayFmt) . '</strong></div>'
+        . '<div class="col-sm-6 col-md-4" style="margin-bottom:10px;"><span class="text-muted">30-Day Usage / Last Seen:</span><br><strong>' . $e($monthFmt) . '</strong> &middot; <small class="text-muted">' . $e($lastSeen) . '</small></div>'
         . '</div></div></div>';
 
     $payloadJson = json_encode($cardHtml);
@@ -1455,7 +1461,8 @@ function data_usage_hook_view_customer()
         if (stripos($output, '</body>') === false || strpos($output, 'du-customer-connection-card') !== false) {
             return $output;
         }
-        $script = '<script>(function(){'
+        $script = '<script>(function(){function mount(){'
+            . 'if(document.getElementById("du-customer-connection-card"))return;'
             . 'var html=' . $payloadJson . ';'
             . 'var wrap=document.createElement("div");wrap.innerHTML=html;'
             . 'var card=wrap.firstChild;'
@@ -1463,6 +1470,7 @@ function data_usage_hook_view_customer()
             . 'if(tabs&&tabs.closest(".cv-card")){var c=tabs.closest(".cv-card");c.parentNode.insertBefore(card,c);return;}'
             . 'var col=document.querySelector(".content .row > div[class*=\"col-md-8\"], .content .row > div[class*=\"col-lg-8\"], .content");'
             . 'if(col){col.insertBefore(card,col.firstChild);}'
+            . '}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",mount);}else{mount();}'
             . '})();</script>';
         return str_ireplace('</body>', $script . '</body>', $output);
     });
@@ -2166,7 +2174,7 @@ function data_usage_user()
     $ui->assign('activeSessionId', $activeSessionId);
     $ui->assign('activeRouterId', $activeRouterId);
     $ui->assign('activeService', $activeService);
-    $ui->assign('trafficPollMs', 200);
+    $ui->assign('trafficPollMs', data_usage_get_traffic_poll_ms());
     $ui->assign('csrf_token', Csrf::generateAndStoreToken());
 
     data_usage_view('data_usage/user_details.tpl');
@@ -2189,6 +2197,10 @@ function data_usage_scripts()
         if (isset($_POST['log_retention_days'])) {
             $retention = max(0, min(365, (int)$_POST['log_retention_days']));
             data_usage_set_config('data_usage_log_retention_days', (string)$retention);
+        }
+        if (isset($_POST['traffic_poll_ms'])) {
+            $pollMs = max(200, min(10000, (int)$_POST['traffic_poll_ms']));
+            data_usage_set_config('data_usage_traffic_poll_ms', (string)$pollMs);
         }
         r2(getUrl('plugin/data_usage_scripts'), 's', 'Settings updated successfully.');
     }
@@ -2261,6 +2273,7 @@ function data_usage_scripts()
     $ui->assign('webhookUrl', $webhookUrl);
     $ui->assign('appUrl', $appUrl);
     $ui->assign('logRetentionDays', (int)data_usage_get_config('data_usage_log_retention_days', '30'));
+    $ui->assign('trafficPollMs', data_usage_get_traffic_poll_ms());
     $ui->assign('cronInfo', data_usage_get_cron_info());
     $ui->assign('cronCommand', '*/5 * * * * php ' . __DIR__ . '/cron_sync.php >/dev/null 2>&1');
     $ui->assign('csrf_token', Csrf::generateAndStoreToken());
@@ -2980,7 +2993,7 @@ function data_usage_live_traffic()
             'download_bps' => $downloadBps,
             'upload_fmt'   => data_usage_format_bps($uploadBps),
             'download_fmt' => data_usage_format_bps($downloadBps),
-            'poll_ms'      => 200,
+            'poll_ms'      => data_usage_get_traffic_poll_ms(),
             'timestamp'    => microtime(true)
         ]);
         exit;

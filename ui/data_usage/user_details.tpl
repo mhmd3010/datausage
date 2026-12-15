@@ -553,7 +553,7 @@ function pollTrafficChained() {
                 $('#tm_upload_rate').text(res.upload_fmt || '0 bps');
 
                 var now = new Date();
-                var timeStr = now.toLocaleTimeString();
+                var timeStr = now.toLocaleTimeString([], { hour12: false });
 
                 tmState.downloadHistory.push(downBps);
                 tmState.uploadHistory.push(upBps);
@@ -710,7 +710,10 @@ function initChartJs() {
                 x: {
                     grid: { display: false },
                     ticks: {
-                        maxTicksLimit: 7,
+                        maxRotation: 0,
+                        minRotation: 0,
+                        autoSkip: true,
+                        maxTicksLimit: 6,
                         font: { size: 10 },
                         color: '#94a3b8'
                     }

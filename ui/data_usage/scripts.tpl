@@ -71,8 +71,17 @@ table th {
                         <input type="number" name="log_retention_days" class="form-control input-sm" value="{$logRetentionDays|default:30}" min="0" max="365" required>
                         <span class="input-group-addon" style="font-size: 11px;">days</span>
                     </div>
+                    <label style="font-weight: 600; font-size: 12px; margin-bottom: 0; margin-left: 8px;">Live Traffic Poll:</label>
+                    <select name="traffic_poll_ms" class="form-control input-sm" style="width: auto;">
+                        <option value="200" {if $trafficPollMs == 200}selected{/if}>200 ms</option>
+                        <option value="500" {if $trafficPollMs == 500}selected{/if}>500 ms</option>
+                        <option value="1000" {if $trafficPollMs == 1000}selected{/if}>1000 ms (1s)</option>
+                        <option value="2000" {if $trafficPollMs == 2000}selected{/if}>2000 ms (2s)</option>
+                        <option value="3000" {if $trafficPollMs == 3000}selected{/if}>3000 ms (3s)</option>
+                        <option value="5000" {if $trafficPollMs == 5000}selected{/if}>5000 ms (5s)</option>
+                    </select>
                     <button type="submit" class="btn btn-primary btn-sm" style="font-weight: 600;">Save</button>
-                    <span class="text-muted" style="font-size: 11px;">(Keeps logs from last X days; set to 0 to disable)</span>
+                    <span class="text-muted" style="font-size: 11px;">(Logs retention &amp; live graph interval between MikroTik calls)</span>
                 </form>
             </div>
         </div>
