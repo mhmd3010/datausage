@@ -46,7 +46,7 @@ foreach (['data_usage_webhook', 'data_usage_collector', 'data_usage_api', 'dataU
 
 register_hook('view_customer', 'data_usage_hook_view_customer');
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.1.3');
+define('DATA_USAGE_PLUGIN_VERSION', '1.1.5');
 define('DATA_USAGE_DB_VERSION', '1.0.6');
 
 /**
