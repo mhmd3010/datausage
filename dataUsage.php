@@ -44,9 +44,12 @@ foreach (['data_usage_webhook', 'data_usage_collector', 'data_usage_api', 'dataU
     }
 }
 
-register_hook('view_customer', 'data_usage_hook_view_customer');
+register_menu("Data Usage", false, "data_usage_customer", "ORDER", "fa fa-area-chart");
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.1.5');
+register_hook('view_customer', 'data_usage_hook_view_customer');
+register_hook('view_customer_dashboard', 'data_usage_hook_customer_dashboard');
+
+define('DATA_USAGE_PLUGIN_VERSION', '1.1.6');
 define('DATA_USAGE_DB_VERSION', '1.0.6');
 
 /**
@@ -1333,38 +1336,32 @@ function data_usage_view($template)
     echo $html;
 }
 
-function data_usage_hook_view_customer()
+function data_usage_get_customer_summary(array $usernames)
 {
-    global $ui, $routes, $customer;
-    if (!isset($ui) || !is_object($ui)) {
-        return;
-    }
-
-    $cust = $customer;
-    if (!$cust && !empty($routes['2'])) {
-        $cust = ORM::for_table('tbl_customers')->find_one($routes['2']);
-    }
-    if (!$cust || empty($cust['username'])) {
-        return;
+    $usernames = array_values(array_unique(array_filter(array_map('trim', $usernames))));
+    $out = [
+        'online'      => false,
+        'username'    => $usernames[0] ?? '',
+        'router_id'   => 0,
+        'router_name' => '',
+        'service'     => '-',
+        'ip'          => '-',
+        'mac'         => '-',
+        'uptime'      => '-',
+        'last_seen'   => '-',
+        'sess_in'     => 0.0,
+        'sess_out'    => 0.0,
+        'sess_total'  => 0.0,
+        'today_in'    => 0.0,
+        'today_out'   => 0.0,
+        'month_cur'   => 0.0,
+        'month_30d'   => 0.0,
+    ];
+    if (empty($usernames)) {
+        return $out;
     }
 
     data_usage_init_db();
-
-    $usernames = array_values(array_unique(array_filter([
-        trim((string) $cust['username']),
-        trim((string) ($cust['pppoe_username'] ?? '')),
-    ])));
-    if (empty($usernames)) {
-        return;
-    }
-
-    $activeSession = null;
-    $latestSession = null;
-    $routerUser = null;
-    $todayIn = 0;
-    $todayOut = 0;
-    $monthTotal = 0;
-    $routerName = '';
 
     try {
         $activeSession = ORM::for_table('tbl_data_usage_sessions')
@@ -1384,6 +1381,7 @@ function data_usage_hook_view_customer()
             ->find_one();
 
         $today = date('Y-m-d');
+        $monthStart = date('Y-m-01');
         $thirtyDaysAgo = date('Y-m-d', strtotime('-29 days'));
 
         $todayRow = ORM::for_table('tbl_data_usage_daily')
@@ -1393,8 +1391,17 @@ function data_usage_hook_view_customer()
             ->where('usage_date', $today)
             ->find_one();
         if ($todayRow) {
-            $todayIn = (float) $todayRow->b_in;
-            $todayOut = (float) $todayRow->b_out;
+            $out['today_in'] = (float) $todayRow->b_in;
+            $out['today_out'] = (float) $todayRow->b_out;
+        }
+
+        $curMonthRow = ORM::for_table('tbl_data_usage_daily')
+            ->select_expr('COALESCE(SUM(total_bytes), 0)', 'b_total')
+            ->where_in('username', $usernames)
+            ->where_gte('usage_date', $monthStart)
+            ->find_one();
+        if ($curMonthRow) {
+            $out['month_cur'] = (float) $curMonthRow->b_total;
         }
 
         $monthRow = ORM::for_table('tbl_data_usage_daily')
@@ -1403,182 +1410,196 @@ function data_usage_hook_view_customer()
             ->where_gte('usage_date', $thirtyDaysAgo)
             ->find_one();
         if ($monthRow) {
-            $monthTotal = (float) $monthRow->b_total;
+            $out['month_30d'] = (float) $monthRow->b_total;
         }
 
         $rId = $latestSession ? (int) $latestSession->router_id : ($routerUser ? (int) $routerUser->router_id : 0);
         if ($rId > 0) {
             $rObj = ORM::for_table('tbl_routers')->find_one($rId);
             if ($rObj) {
-                $routerName = $rObj->name;
+                $out['router_name'] = $rObj->name;
             }
         }
-    } catch (Exception $e) {
+
+        $out['online'] = (bool) $activeSession;
+        $out['username'] = $latestSession ? $latestSession->username : ($routerUser ? $routerUser->username : $usernames[0]);
+        $out['router_id'] = $rId;
+        $out['service'] = $latestSession ? $latestSession->service : ($routerUser ? $routerUser->service : '-');
+        $out['ip'] = ($latestSession && !empty($latestSession->ip_address)) ? $latestSession->ip_address : '-';
+        $out['mac'] = ($latestSession && !empty($latestSession->mac_address))
+            ? $latestSession->mac_address
+            : (($routerUser && !empty($routerUser->mac_address)) ? $routerUser->mac_address : '-');
+        $out['last_seen'] = ($latestSession && !empty($latestSession->last_seen)) ? $latestSession->last_seen : '-';
+        $out['sess_in'] = $latestSession ? (float) $latestSession->bytes_in : 0.0;
+        $out['sess_out'] = $latestSession ? (float) $latestSession->bytes_out : 0.0;
+        $out['sess_total'] = $latestSession ? (float) $latestSession->total_bytes : 0.0;
+
+        if ($latestSession) {
+            if (!empty($latestSession->uptime)) {
+                $uptimeSecs = data_usage_uptime_to_seconds($latestSession->uptime);
+                $out['uptime'] = $uptimeSecs > 0 ? data_usage_format_uptime($uptimeSecs) : $latestSession->uptime;
+            } elseif (!empty($latestSession->start_time)) {
+                $endTs = $out['online'] ? time() : (!empty($latestSession->closed_time) ? strtotime($latestSession->closed_time) : strtotime($latestSession->last_seen));
+                $startTs = strtotime($latestSession->start_time);
+                if ($startTs && $endTs && $endTs >= $startTs) {
+                    $out['uptime'] = data_usage_format_uptime($endTs - $startTs);
+                }
+            }
+        }
+    } catch (Exception $e) {}
+
+    return $out;
+}
+
+function data_usage_hook_view_customer()
+{
+    global $ui, $routes, $customer;
+    if (!isset($ui) || !is_object($ui)) {
         return;
     }
 
-    $isOnline = (bool) $activeSession;
-    $targetUser = $latestSession ? $latestSession->username : ($routerUser ? $routerUser->username : $usernames[0]);
-    $targetRouterId = $latestSession ? (int) $latestSession->router_id : ($routerUser ? (int) $routerUser->router_id : 0);
-    $service = $latestSession ? $latestSession->service : ($routerUser ? $routerUser->service : '-');
-    $ipAddr = $latestSession && !empty($latestSession->ip_address) ? $latestSession->ip_address : '-';
-    $macAddr = ($latestSession && !empty($latestSession->mac_address))
-        ? $latestSession->mac_address
-        : (($routerUser && !empty($routerUser->mac_address)) ? $routerUser->mac_address : '-');
-    $lastSeen = $latestSession && !empty($latestSession->last_seen) ? $latestSession->last_seen : '-';
-    $uptime = '-';
-    if ($latestSession) {
-        if (!empty($latestSession->uptime)) {
-            $uptimeSecs = data_usage_uptime_to_seconds($latestSession->uptime);
-            $uptime = $uptimeSecs > 0 ? data_usage_format_uptime($uptimeSecs) : $latestSession->uptime;
-        } elseif (!empty($latestSession->start_time)) {
-            $endTs = $isOnline ? time() : (!empty($latestSession->closed_time) ? strtotime($latestSession->closed_time) : strtotime($latestSession->last_seen));
-            $startTs = strtotime($latestSession->start_time);
-            if ($startTs && $endTs && $endTs >= $startTs) {
-                $uptime = data_usage_format_uptime($endTs - $startTs);
-            }
-        }
+    $cust = $customer;
+    if (!$cust && !empty($routes['2'])) {
+        $cust = ORM::for_table('tbl_customers')->find_one($routes['2']);
     }
-    $sessTotal = $latestSession ? data_usage_format_bytes((float) $latestSession->total_bytes) : '0 B';
-    $todayTotalFmt = data_usage_format_bytes($todayIn + $todayOut);
-    $todaySplitFmt = '↑ ' . data_usage_format_bytes($todayIn) . ' · ↓ ' . data_usage_format_bytes($todayOut);
-    $monthFmt = data_usage_format_bytes($monthTotal);
-    $detailsUrl = getUrl('plugin/data_usage_user&username=' . urlencode($targetUser) . ($targetRouterId > 0 ? '&router_id=' . $targetRouterId : ''));
-    $liveStatusUrl = getUrl('plugin/data_usage_live_status');
-    $liveTrafficUrl = getUrl('plugin/data_usage_live_traffic');
-    $pollMs = data_usage_get_traffic_poll_ms();
-
-    $badgeClass = $isOnline ? 'label-success' : 'label-default';
-    $badgeText = $isOnline ? 'Online' : 'Offline';
-    $metaLine = $service . ($routerName !== '' ? ' · ' . $routerName : '');
-
-    $e = function ($v) {
-        return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
-    };
-
-    $actionBtns = '';
-    if ($targetRouterId > 0) {
-        $actionBtns .= '<button type="button" id="du-cv-refresh-btn" class="btn btn-xs btn-default" title="Refresh from router"><i class="fa fa-refresh"></i> Refresh</button> '
-            . '<button type="button" id="du-cv-traffic-btn" class="btn btn-xs btn-info"><i class="fa fa-tachometer"></i> Live Traffic</button> ';
+    if (!$cust || empty($cust['username'])) {
+        return;
     }
-    $actionBtns .= '<a href="' . $e($detailsUrl) . '" class="btn btn-xs btn-primary"><i class="fa fa-line-chart"></i> Full Usage</a>';
 
-    $cardHtml = '<div class="cv-card panel panel-default" id="du-customer-connection-card" style="margin-bottom:20px;">'
-        . '<div class="cv-card-header panel-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">'
-        . '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;">'
-        . '<h4 class="cv-card-title" style="margin:0;"><i class="fa fa-plug text-primary"></i> Connection Details</h4>'
-        . '<span id="du-cv-badge" class="label ' . $badgeClass . '" style="font-size:11px;">' . $badgeText . '</span>'
-        . '<small id="du-cv-meta" class="text-muted">' . $e($metaLine) . '</small>'
-        . '</div>'
-        . '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' . $actionBtns . '</div>'
-        . '</div>'
-        . '<div class="cv-card-body panel-body" style="padding:14px 16px;">'
-        . '<div class="row">'
-        . '<div class="col-xs-6 col-sm-3" style="margin-bottom:4px;">'
-        . '<div class="text-muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.3px;">IP / MAC</div>'
-        . '<div id="du-cv-ip" style="font-weight:600;font-size:13px;font-family:monospace;margin-top:2px;">' . $e($ipAddr) . '</div>'
-        . '<div id="du-cv-mac" class="text-muted" style="font-size:11px;font-family:monospace;">' . $e($macAddr) . '</div>'
-        . '</div>'
-        . '<div class="col-xs-6 col-sm-3" style="margin-bottom:4px;">'
-        . '<div id="du-cv-uptime-label" class="text-muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.3px;">' . ($isOnline ? 'Uptime' : 'Last Session') . '</div>'
-        . '<div id="du-cv-uptime" style="font-weight:600;font-size:14px;margin-top:2px;">' . $e($uptime) . '</div>'
-        . '<div id="du-cv-seen" class="text-muted" style="font-size:11px;">Seen ' . $e($lastSeen) . '</div>'
-        . '</div>'
-        . '<div class="col-xs-6 col-sm-3" style="margin-bottom:4px;">'
-        . '<div class="text-muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.3px;">Today</div>'
-        . '<div style="font-weight:600;font-size:14px;margin-top:2px;">' . $e($todayTotalFmt) . '</div>'
-        . '<div class="text-muted" style="font-size:11px;">' . $e($todaySplitFmt) . '</div>'
-        . '</div>'
-        . '<div class="col-xs-6 col-sm-3" style="margin-bottom:4px;">'
-        . '<div class="text-muted" style="font-size:11px;text-transform:uppercase;letter-spacing:.3px;">30 Days</div>'
-        . '<div style="font-weight:600;font-size:14px;margin-top:2px;">' . $e($monthFmt) . '</div>'
-        . '<div id="du-cv-session" class="text-muted" style="font-size:11px;">Session: ' . $e($sessTotal) . '</div>'
-        . '</div>'
-        . '</div>'
-        . '<div id="du-cv-traffic-box" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid #e5e7eb;">'
-        . '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">'
-        . '<div style="display:flex;align-items:center;gap:14px;font-size:13px;">'
-        . '<span><strong style="color:#1d72b8;">↓ <span id="du-cv-dl">0 bps</span></strong></span>'
-        . '<span><strong style="color:#7e22ce;">↑ <span id="du-cv-ul">0 bps</span></strong></span>'
-        . '<span id="du-cv-tstate" class="text-muted" style="font-size:11px;"></span>'
-        . '</div>'
-        . '<button type="button" id="du-cv-tstop" class="btn btn-xs btn-default">Stop</button>'
-        . '</div>'
-        . '<div style="position:relative;height:110px;width:100%;"><canvas id="du-cv-chart"></canvas></div>'
-        . '</div>'
-        . '</div></div>';
-
-    $cfgJson = json_encode([
-        'html'       => $cardHtml,
-        'statusUrl'  => $liveStatusUrl,
-        'trafficUrl' => $liveTrafficUrl,
-        'routerId'   => $targetRouterId,
-        'username'   => $targetUser,
-        'service'    => ($service !== '-' ? $service : 'PPPoE'),
-        'pollMs'     => $pollMs,
+    $s = data_usage_get_customer_summary([
+        (string) $cust['username'],
+        (string) ($cust['pppoe_username'] ?? ''),
     ]);
 
-    $ui->registerFilter('output', function ($output, $template) use ($cfgJson) {
+    $ui->assign('duConn', [
+        'online'       => $s['online'],
+        'subTitle'     => $s['service'] . ($s['router_name'] !== '' ? ' - ' . $s['router_name'] : ''),
+        'ip'           => $s['ip'],
+        'mac'          => $s['mac'],
+        'uptime'       => $s['uptime'],
+        'sessTotalFmt' => data_usage_format_bytes($s['sess_total']),
+        'routerId'     => $s['router_id'],
+        'detailsUrl'   => getUrl('plugin/data_usage_user&username=' . urlencode($s['username']) . ($s['router_id'] > 0 ? '&router_id=' . $s['router_id'] : '')),
+    ]);
+    $ui->assign('duConnCfg', json_encode([
+        'statusUrl'  => getUrl('plugin/data_usage_live_status'),
+        'trafficUrl' => getUrl('plugin/data_usage_live_traffic'),
+        'routerId'   => $s['router_id'],
+        'username'   => $s['username'],
+        'service'    => ($s['service'] !== '-' ? $s['service'] : 'PPPoE'),
+        'pollMs'     => data_usage_get_traffic_poll_ms(),
+    ]));
+
+    $rendered = $ui->fetch('data_usage/hook_customer_view.tpl');
+    $ui->registerFilter('output', function ($output, $template) use ($rendered) {
         if (stripos($output, '</body>') === false || strpos($output, 'du-customer-connection-card') !== false) {
             return $output;
         }
-        $script = '<script>(function(){function mount(){'
-            . 'if(document.getElementById("du-customer-connection-card"))return;'
-            . 'var cfg=' . $cfgJson . ';'
-            . 'var wrap=document.createElement("div");wrap.innerHTML=cfg.html;'
-            . 'var card=wrap.firstChild;'
-            . 'var tabs=document.querySelector(".cv-tabs");'
-            . 'if(tabs&&tabs.closest(".cv-card")){var c=tabs.closest(".cv-card");c.parentNode.insertBefore(card,c);}'
-            . 'else{var col=document.querySelector(".content .row > div[class*=\"col-md-8\"], .content .row > div[class*=\"col-lg-8\"], .content");if(col)col.insertBefore(card,col.firstChild);}'
-            . 'var rBtn=document.getElementById("du-cv-refresh-btn");'
-            . 'if(rBtn){rBtn.addEventListener("click",function(){'
-            . 'rBtn.disabled=true;var ic=rBtn.querySelector("i");if(ic)ic.classList.add("fa-spin");'
-            . 'fetch(cfg.statusUrl+"&router_id="+encodeURIComponent(cfg.routerId)+"&username="+encodeURIComponent(cfg.username)+"&service=all",{credentials:"same-origin"})'
-            . '.then(function(r){return r.json();}).then(function(d){'
-            . 'if(!d||d.status!=="success")return;'
-            . 'var b=document.getElementById("du-cv-badge"),ul=document.getElementById("du-cv-uptime-label");'
-            . 'if(b){b.className="label "+(d.online?"label-success":"label-default");b.textContent=d.online?"Online":"Offline";}'
-            . 'if(ul)ul.textContent=d.online?"Uptime":"Last Session";'
-            . 'if(d.ip)document.getElementById("du-cv-ip").textContent=d.ip;'
-            . 'if(d.mac)document.getElementById("du-cv-mac").textContent=d.mac;'
-            . 'if(d.uptime)document.getElementById("du-cv-uptime").textContent=d.uptime;'
-            . 'if(d.total)document.getElementById("du-cv-session").textContent="Session: "+d.total;'
-            . 'if(d.service)cfg.service=d.service;'
-            . 'document.getElementById("du-cv-seen").textContent="Just now";'
-            . '}).catch(function(){}).finally(function(){rBtn.disabled=false;if(ic)ic.classList.remove("fa-spin");});'
-            . '});}'
-            . 'var tBtn=document.getElementById("du-cv-traffic-btn"),tBox=document.getElementById("du-cv-traffic-box"),tStop=document.getElementById("du-cv-tstop");'
-            . 'var tTimer=null,tRunning=false,tEnd=0,tChart=null,dl=[],ul=[],lbl=[];'
-            . 'function stopT(msg){tRunning=false;clearTimeout(tTimer);var st=document.getElementById("du-cv-tstate");if(st)st.textContent=msg||"Stopped";if(tBtn)tBtn.innerHTML="<i class=\\"fa fa-tachometer\\"></i> Live Traffic";}'
-            . 'function ensureChart(){if(tChart||typeof Chart==="undefined")return;var cv=document.getElementById("du-cv-chart");if(!cv)return;'
-            . 'tChart=new Chart(cv.getContext("2d"),{type:"line",data:{labels:lbl,datasets:['
-            . '{label:"Down",data:dl,borderColor:"#1d72b8",backgroundColor:"rgba(29,114,184,0.12)",fill:true,tension:0.35,borderWidth:2,pointRadius:0},'
-            . '{label:"Up",data:ul,borderColor:"#7e22ce",backgroundColor:"rgba(126,34,206,0.12)",fill:true,tension:0.35,borderWidth:2,pointRadius:0}'
-            . ']},options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:5,font:{size:10}}},y:{beginAtZero:true,suggestedMax:1000,ticks:{maxTicksLimit:4,font:{size:10}}}}}});}'
-            . 'function pollT(){if(!tRunning)return;if(Date.now()>=tEnd){stopT("Paused (30s limit)");return;}'
-            . 'fetch(cfg.trafficUrl+"&router_id="+encodeURIComponent(cfg.routerId)+"&username="+encodeURIComponent(cfg.username)+"&service="+encodeURIComponent(cfg.service),{credentials:"same-origin"})'
-            . '.then(function(r){return r.json();}).then(function(d){if(!tRunning)return;'
-            . 'if(d&&d.status==="success"){'
-            . 'document.getElementById("du-cv-dl").textContent=d.download_fmt||"0 bps";'
-            . 'document.getElementById("du-cv-ul").textContent=d.upload_fmt||"0 bps";'
-            . 'document.getElementById("du-cv-tstate").textContent=d.online?"Live":"Offline";'
-            . 'dl.push(parseFloat(d.download_bps)||0);ul.push(parseFloat(d.upload_bps)||0);lbl.push(new Date().toLocaleTimeString([],{hour12:false}));'
-            . 'if(dl.length>60){dl.shift();ul.shift();lbl.shift();}if(tChart)tChart.update("none");'
-            . 'if(d.poll_ms)cfg.pollMs=parseInt(d.poll_ms,10)||cfg.pollMs;'
-            . '}else{stopT((d&&d.message)||"Offline");return;}'
-            . 'if(tRunning)tTimer=setTimeout(pollT,cfg.pollMs);'
-            . '}).catch(function(){stopT("Error");});}'
-            . 'if(tBtn&&tBox){tBtn.addEventListener("click",function(){'
-            . 'if(tRunning){stopT("Stopped");return;}'
-            . 'tBox.style.display="block";ensureChart();tRunning=true;tEnd=Date.now()+30000;'
-            . 'tBtn.innerHTML="<i class=\\"fa fa-stop\\"></i> Stop Traffic";'
-            . 'document.getElementById("du-cv-tstate").textContent="Connecting...";pollT();'
-            . '});}'
-            . 'if(tStop){tStop.addEventListener("click",function(){stopT("Stopped");});}'
-            . '}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",mount);}else{mount();}'
-            . '})();</script>';
-        return str_ireplace('</body>', $script . '</body>', $output);
+        return str_ireplace('</body>', $rendered . '</body>', $output);
     });
+}
+
+function data_usage_hook_customer_dashboard()
+{
+    global $ui;
+    if (!isset($ui) || !is_object($ui)) {
+        return;
+    }
+
+    $user = User::_info();
+    if (!$user || empty($user['username'])) {
+        return;
+    }
+
+    $s = data_usage_get_customer_summary([
+        (string) $user['username'],
+        (string) ($user['pppoe_username'] ?? ''),
+    ]);
+
+    // Refresh Online/Offline and Uptime directly from MikroTik on dashboard load
+    if ($s['router_id'] > 0 && !empty($s['username'])) {
+        try {
+            $router = ORM::for_table('tbl_routers')->where('enabled', '1')->find_one($s['router_id']);
+            if ($router) {
+                $live = data_usage_query_live_user_status($router, $s['username'], $s['service'] !== '-' ? $s['service'] : 'all');
+                if (is_array($live) && ($live['status'] ?? '') === 'success') {
+                    $s['online'] = !empty($live['online']);
+                    if (!empty($live['uptime'])) {
+                        $s['uptime'] = $live['uptime'];
+                    }
+                }
+            }
+        } catch (Exception $e) {}
+    }
+
+    $ui->assign('duDash', [
+        'online'       => $s['online'],
+        'monthName'    => date('F Y'),
+        'monthCurFmt'  => data_usage_format_bytes($s['month_cur']),
+        'usageUrl'     => getUrl('plugin/data_usage_customer'),
+        'connMeta'     => $s['service'] . ($s['router_name'] !== '' ? ' - ' . $s['router_name'] : ''),
+        'uptime'       => $s['uptime'],
+        'ip'           => $s['ip'],
+        'mac'          => $s['mac'],
+        'sessTotalFmt' => data_usage_format_bytes($s['sess_total']),
+    ]);
+
+    $rendered = $ui->fetch('data_usage/hook_customer_dashboard.tpl');
+    $ui->registerFilter('output', function ($output, $template) use ($rendered) {
+        if (stripos($output, '</body>') === false || strpos($output, 'du-customer-dash-row') !== false) {
+            return $output;
+        }
+        return str_ireplace('</body>', $rendered . '</body>', $output);
+    });
+}
+
+function data_usage_customer()
+{
+    global $ui;
+    _auth();
+    $user = User::_info();
+    data_usage_init_db();
+
+    $usernames = array_values(array_unique(array_filter([
+        trim((string) ($user['username'] ?? '')),
+        trim((string) ($user['pppoe_username'] ?? '')),
+    ])));
+
+    $summary = data_usage_get_customer_summary($usernames);
+    $dailyRows = [];
+
+    if (!empty($usernames)) {
+        try {
+            $rows = ORM::for_table('tbl_data_usage_daily')
+                ->where_in('username', $usernames)
+                ->order_by_desc('usage_date')
+                ->limit(60)
+                ->find_array();
+            foreach ($rows as $r) {
+                $bIn = (float) ($r['bytes_in'] ?? 0);
+                $bOut = (float) ($r['bytes_out'] ?? 0);
+                $bTot = (float) ($r['total_bytes'] ?? ($bIn + $bOut));
+                $dailyRows[] = [
+                    'usage_date'  => $r['usage_date'],
+                    'service'     => $r['service'] ?: '-',
+                    'upload_fmt'  => data_usage_format_bytes($bIn),
+                    'download_fmt'=> data_usage_format_bytes($bOut),
+                    'total_fmt'   => data_usage_format_bytes($bTot),
+                ];
+            }
+        } catch (Exception $e) {}
+    }
+
+    $ui->assign('_title', Lang::T('Data Usage'));
+    $ui->assign('_system_menu', 'plugin/data_usage_customer');
+    $ui->assign('_user', $user);
+    $ui->assign('summary', $summary);
+    $ui->assign('monthName', date('F Y'));
+    $ui->assign('monthCurFmt', data_usage_format_bytes($summary['month_cur']));
+    $ui->assign('todayFmt', data_usage_format_bytes($summary['today_in'] + $summary['today_out']));
+    $ui->assign('dailyRows', $dailyRows);
+
+    $ui->display('data_usage/customer_usage.tpl');
 }
 
 /**
