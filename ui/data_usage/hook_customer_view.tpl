@@ -34,8 +34,8 @@
             <div id="du-cv-traffic-box" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid #e5e7eb;">
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
                     <div style="display:flex;align-items:center;gap:14px;font-size:13px;">
-                        <span><strong style="color:#1d72b8;">&#8595; <span id="du-cv-dl">0 bps</span></strong></span>
-                        <span><strong style="color:#7e22ce;">&#8593; <span id="du-cv-ul">0 bps</span></strong></span>
+                        <span><strong style="color:#2563eb;">Download: <span id="du-cv-dl">0 bps</span></strong></span>
+                        <span><strong style="color:#ea580c;">Upload: <span id="du-cv-ul">0 bps</span></strong></span>
                         <span id="du-cv-tstate" class="text-muted" style="font-size:11px;"></span>
                     </div>
                     <button type="button" id="du-cv-tstop" class="btn btn-xs btn-default">Stop</button>
@@ -112,6 +112,14 @@
             if (tBtn) tBtn.innerHTML = '<i class="fa fa-tachometer"></i> Live Traffic';
         }
 
+        function formatBps(bps) {
+            if (!bps || bps <= 0) return '0 bps';
+            if (bps >= 1000000000) return (bps / 1000000000).toFixed(1) + ' Gbps';
+            if (bps >= 1000000) return (bps / 1000000).toFixed(1) + ' Mbps';
+            if (bps >= 1000) return (bps / 1000).toFixed(1) + ' kbps';
+            return Math.round(bps) + ' bps';
+        }
+
         function ensureChart() {
             if (tChart || typeof Chart === 'undefined') return;
             var cv = document.getElementById('du-cv-chart');
@@ -121,18 +129,31 @@
                 data: {
                     labels: lbl,
                     datasets: [
-                        { label: 'Down', data: dl, borderColor: '#1d72b8', backgroundColor: 'rgba(29,114,184,0.12)', fill: true, tension: 0.35, borderWidth: 2, pointRadius: 0 },
-                        { label: 'Up', data: ul, borderColor: '#7e22ce', backgroundColor: 'rgba(126,34,206,0.12)', fill: true, tension: 0.35, borderWidth: 2, pointRadius: 0 }
+                        { label: 'Download', data: dl, borderColor: '#2563eb', backgroundColor: '#2563eb', fill: false, tension: 0.15, borderWidth: 1.75, pointRadius: 0, pointHoverRadius: 4 },
+                        { label: 'Upload', data: ul, borderColor: '#ea580c', backgroundColor: '#ea580c', fill: false, tension: 0.15, borderWidth: 1.75, pointRadius: 0, pointHoverRadius: 4 }
                     ]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
                     animation: false,
-                    plugins: { legend: { display: false } },
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            align: 'end',
+                            labels: { boxWidth: 14, boxHeight: 2, font: { size: 11 }, color: '#475569', padding: 8 }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(c) { return c.dataset.label + ': ' + formatBps(c.raw); }
+                            }
+                        }
+                    },
                     scales: {
-                        x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 5, font: { size: 10 } } },
-                        y: { beginAtZero: true, suggestedMax: 1000, ticks: { maxTicksLimit: 4, font: { size: 10 } } }
+                        x: { grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 4, font: { size: 10 }, color: '#94a3b8' } },
+                        y: { beginAtZero: true, suggestedMax: 1000, grid: { color: '#f1f5f9' }, border: { display: false }, ticks: { maxTicksLimit: 3, font: { size: 10 }, color: '#64748b', callback: function(v) { return formatBps(v); } } }
                     }
                 }
             });

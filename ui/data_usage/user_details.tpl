@@ -628,42 +628,34 @@ function initChartJs() {
         tmState.chart = null;
     }
 
-    var gradDown = ctx.createLinearGradient(0, 0, 0, 190);
-    gradDown.addColorStop(0, 'rgba(29, 114, 184, 0.18)');
-    gradDown.addColorStop(1, 'rgba(29, 114, 184, 0.01)');
-
-    var gradUp = ctx.createLinearGradient(0, 0, 0, 190);
-    gradUp.addColorStop(0, 'rgba(126, 34, 206, 0.18)');
-    gradUp.addColorStop(1, 'rgba(126, 34, 206, 0.01)');
-
     tmState.chart = new Chart(ctx, {
         type: 'line',
         data: {
             labels: tmState.timeLabels,
             datasets: [
                 {
-                    label: 'Download (TX)',
+                    label: 'Download',
                     data: tmState.downloadHistory,
-                    borderColor: '#1d72b8',
-                    backgroundColor: gradDown,
-                    fill: true,
-                    tension: 0.35,
-                    borderWidth: 2.5,
+                    borderColor: '#2563eb',
+                    backgroundColor: '#2563eb',
+                    fill: false,
+                    tension: 0.15,
+                    borderWidth: 1.75,
                     pointRadius: 0,
-                    pointHoverRadius: 5,
-                    pointBackgroundColor: '#1d72b8'
+                    pointHoverRadius: 4,
+                    pointBackgroundColor: '#2563eb'
                 },
                 {
-                    label: 'Upload (RX)',
+                    label: 'Upload',
                     data: tmState.uploadHistory,
-                    borderColor: '#7e22ce',
-                    backgroundColor: gradUp,
-                    fill: true,
-                    tension: 0.35,
-                    borderWidth: 2.5,
+                    borderColor: '#ea580c',
+                    backgroundColor: '#ea580c',
+                    fill: false,
+                    tension: 0.15,
+                    borderWidth: 1.75,
                     pointRadius: 0,
-                    pointHoverRadius: 5,
-                    pointBackgroundColor: '#7e22ce'
+                    pointHoverRadius: 4,
+                    pointBackgroundColor: '#ea580c'
                 }
             ]
         },
@@ -679,18 +671,18 @@ function initChartJs() {
                 legend: {
                     display: true,
                     position: 'top',
-                    align: 'center',
+                    align: 'end',
                     labels: {
                         usePointStyle: false,
-                        boxWidth: 26,
-                        boxHeight: 12,
+                        boxWidth: 14,
+                        boxHeight: 2,
                         font: {
                             size: 11,
-                            weight: '600',
+                            weight: '500',
                             family: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
                         },
                         color: '#475569',
-                        padding: 12
+                        padding: 10
                     }
                 },
                 tooltip: {
@@ -709,11 +701,12 @@ function initChartJs() {
             scales: {
                 x: {
                     grid: { display: false },
+                    border: { display: false },
                     ticks: {
                         maxRotation: 0,
                         minRotation: 0,
                         autoSkip: true,
-                        maxTicksLimit: 6,
+                        maxTicksLimit: 4,
                         font: { size: 10 },
                         color: '#94a3b8'
                     }
@@ -726,6 +719,7 @@ function initChartJs() {
                     },
                     border: { display: false },
                     ticks: {
+                        maxTicksLimit: 3,
                         font: { size: 10 },
                         color: '#64748b',
                         callback: function(val) {

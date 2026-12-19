@@ -1,5 +1,5 @@
 <div class="row" id="du-customer-dash-row" style="display:none;">
-    <div class="col-md-4">
+    <div class="col-md-6" id="du-dash-monthly-wrap">
         <div class="box box-primary box-solid">
             <div class="box-header">
                 <h3 class="box-title">Monthly Data Usage</h3>
@@ -21,7 +21,7 @@
             </div>
         </div>
     </div>
-    <div class="col-md-8">
+    <div class="col-md-6" id="du-dash-conn-wrap">
         <div class="box box-primary box-solid">
             <div class="box-header">
                 <h3 class="box-title">Connection Details</h3>
@@ -64,10 +64,18 @@
         var row = document.getElementById('du-customer-dash-row');
         if (!row) return;
         var content = document.querySelector('section.content, .content');
-        if (content) {
+        if (!content) return;
+        var cols = content.querySelectorAll('.row > div[class*="col-md-4"]');
+        if (cols.length >= 2) {
+            var mBox = document.getElementById('du-dash-monthly-wrap').firstElementChild;
+            var cBox = document.getElementById('du-dash-conn-wrap').firstElementChild;
+            cols[0].appendChild(mBox);
+            cols[1].appendChild(cBox);
+            row.remove();
+        } else {
             content.appendChild(row);
+            row.style.display = '';
         }
-        row.style.display = '';
     }
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', mount);
