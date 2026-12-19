@@ -44,7 +44,7 @@ foreach (['data_usage_webhook', 'data_usage_collector', 'data_usage_api', 'dataU
     }
 }
 
-register_menu("Data Usage", false, "data_usage_customer", "ORDER", "fa fa-area-chart");
+register_menu("Data Usage", false, "data_usage_customer", "AFTER_ORDER", "fa fa-area-chart");
 
 register_hook('view_customer', 'data_usage_hook_view_customer');
 register_hook('view_customer_dashboard', 'data_usage_hook_customer_dashboard');
@@ -1516,32 +1516,10 @@ function data_usage_hook_customer_dashboard()
         (string) ($user['pppoe_username'] ?? ''),
     ]);
 
-    // Refresh Online/Offline and Uptime directly from MikroTik on dashboard load
-    if ($s['router_id'] > 0 && !empty($s['username'])) {
-        try {
-            $router = ORM::for_table('tbl_routers')->where('enabled', '1')->find_one($s['router_id']);
-            if ($router) {
-                $live = data_usage_query_live_user_status($router, $s['username'], $s['service'] !== '-' ? $s['service'] : 'all');
-                if (is_array($live) && ($live['status'] ?? '') === 'success') {
-                    $s['online'] = !empty($live['online']);
-                    if (!empty($live['uptime'])) {
-                        $s['uptime'] = $live['uptime'];
-                    }
-                }
-            }
-        } catch (Exception $e) {}
-    }
-
     $ui->assign('duDash', [
-        'online'       => $s['online'],
-        'monthName'    => date('F Y'),
-        'monthCurFmt'  => data_usage_format_bytes($s['month_cur']),
-        'usageUrl'     => getUrl('plugin/data_usage_customer'),
-        'connMeta'     => $s['service'] . ($s['router_name'] !== '' ? ' - ' . $s['router_name'] : ''),
-        'uptime'       => $s['uptime'],
-        'ip'           => $s['ip'],
-        'mac'          => $s['mac'],
-        'sessTotalFmt' => data_usage_format_bytes($s['sess_total']),
+        'monthName'   => date('F Y'),
+        'monthCurFmt' => data_usage_format_bytes($s['month_cur']),
+        'usageUrl'    => getUrl('plugin/data_usage_customer'),
     ]);
 
     $rendered = $ui->fetch('data_usage/hook_customer_dashboard.tpl');
@@ -1566,6 +1544,22 @@ function data_usage_customer()
     ])));
 
     $summary = data_usage_get_customer_summary($usernames);
+
+    if ($summary['router_id'] > 0 && !empty($summary['username'])) {
+        try {
+            $router = ORM::for_table('tbl_routers')->where('enabled', '1')->find_one($summary['router_id']);
+            if ($router) {
+                $live = data_usage_query_live_user_status($router, $summary['username'], $summary['service'] !== '-' ? $summary['service'] : 'all');
+                if (is_array($live) && ($live['status'] ?? '') === 'success') {
+                    $summary['online'] = !empty($live['online']);
+                    if (!empty($live['uptime'])) {
+                        $summary['uptime'] = $live['uptime'];
+                    }
+                }
+            }
+        } catch (Exception $e) {}
+    }
+
     $dailyRows = [];
 
     if (!empty($usernames)) {
@@ -1580,11 +1574,11 @@ function data_usage_customer()
                 $bOut = (float) ($r['bytes_out'] ?? 0);
                 $bTot = (float) ($r['total_bytes'] ?? ($bIn + $bOut));
                 $dailyRows[] = [
-                    'usage_date'  => $r['usage_date'],
-                    'service'     => $r['service'] ?: '-',
-                    'upload_fmt'  => data_usage_format_bytes($bIn),
-                    'download_fmt'=> data_usage_format_bytes($bOut),
-                    'total_fmt'   => data_usage_format_bytes($bTot),
+                    'usage_date'   => $r['usage_date'],
+                    'service'      => $r['service'] ?: '-',
+                    'upload_fmt'   => data_usage_format_bytes($bIn),
+                    'download_fmt' => data_usage_format_bytes($bOut),
+                    'total_fmt'    => data_usage_format_bytes($bTot),
                 ];
             }
         } catch (Exception $e) {}
@@ -1594,9 +1588,10 @@ function data_usage_customer()
     $ui->assign('_system_menu', 'plugin/data_usage_customer');
     $ui->assign('_user', $user);
     $ui->assign('summary', $summary);
+    $ui->assign('connMeta', $summary['service'] . ($summary['router_name'] !== '' ? ' - ' . $summary['router_name'] : ''));
+    $ui->assign('sessTotalFmt', data_usage_format_bytes($summary['sess_total']));
     $ui->assign('monthName', date('F Y'));
     $ui->assign('monthCurFmt', data_usage_format_bytes($summary['month_cur']));
-    $ui->assign('todayFmt', data_usage_format_bytes($summary['today_in'] + $summary['today_out']));
     $ui->assign('dailyRows', $dailyRows);
 
     $ui->display('data_usage/customer_usage.tpl');
