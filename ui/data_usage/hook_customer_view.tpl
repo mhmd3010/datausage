@@ -45,7 +45,7 @@
             <div class="sub-actions">
                 {if $duConn.routerId > 0}
                 <button type="button" id="du-cv-refresh-btn" class="btn btn-sm btn-default" title="Refresh from router"><i class="fa fa-refresh"></i> Refresh</button>
-                <button type="button" id="du-cv-traffic-btn" class="btn btn-sm btn-info"><i class="fa fa-tachometer"></i> Live Traffic</button>
+                <button type="button" id="du-cv-traffic-btn" class="btn btn-sm btn-info"{if !$duConn.online} disabled title="User is offline"{/if}><i class="fa fa-tachometer"></i> Live Traffic</button>
                 {/if}
                 <a href="{$duConn.detailsUrl|escape}" class="btn btn-sm btn-primary"><i class="fa fa-line-chart"></i> Full Usage</a>
             </div>
@@ -59,12 +59,49 @@
         var card = document.getElementById('du-customer-connection-card');
         if (!card) return;
         var tabs = document.querySelector('.cv-tabs');
-        if (tabs && tabs.closest('.cv-card')) {
+        var isLegacy = !(tabs && tabs.closest('.cv-card'));
+        if (!isLegacy) {
             var c = tabs.closest('.cv-card');
             c.parentNode.insertBefore(card, c);
         } else {
-            var col = document.querySelector('.content .row > div[class*="col-md-8"], .content .row > div[class*="col-lg-8"], .content');
-            if (col) col.insertBefore(card, col.firstChild);
+            card.className = 'box box-primary';
+            var hdr = card.querySelector('.cv-card-header');
+            if (hdr) hdr.className = 'box-header with-border';
+            var ttl = card.querySelector('.cv-card-title');
+            if (ttl) ttl.className = 'box-title';
+            var bdy = card.querySelector('.cv-card-body');
+            if (bdy) bdy.className = 'box-body';
+            var subHdr = card.querySelector('.sub-header');
+            if (subHdr) { subHdr.style.display = 'flex'; subHdr.style.justifyContent = 'space-between'; subHdr.style.alignItems = 'center'; subHdr.style.marginBottom = '12px'; }
+            var badge = document.getElementById('du-cv-badge');
+            if (badge) {
+                var isOn = badge.classList.contains('c-badge-success');
+                badge.className = 'label ' + (isOn ? 'label-success' : 'label-danger');
+                badge.textContent = isOn ? 'Online' : 'Offline';
+            }
+            var grid = card.querySelector('.sub-meta-grid');
+            if (grid) {
+                grid.className = 'row';
+                grid.style.marginBottom = '12px';
+                var items = grid.querySelectorAll('.sub-meta-item');
+                for (var i = 0; i < items.length; i++) {
+                    items[i].className = 'col-xs-6 col-sm-3';
+                    items[i].style.marginBottom = '8px';
+                    var lblEl = items[i].querySelector('.sub-meta-item-label');
+                    if (lblEl) { lblEl.className = 'text-muted'; lblEl.style.cssText = 'display:block;font-size:11px;text-transform:uppercase;'; }
+                    var valEl = items[i].querySelector('.sub-meta-item-value');
+                    if (valEl) { valEl.style.cssText = (valEl.style.cssText || '') + ';display:block;font-weight:600;font-size:13px;'; }
+                }
+            }
+            var acts = card.querySelector('.sub-actions');
+            if (acts) { acts.className = 'text-right'; acts.style.marginTop = '12px'; }
+            var rightCol = document.querySelector('.content .row > .col-sm-8, .content .row > .col-md-8, .row > .col-sm-8, .row > .col-md-8');
+            if (rightCol) {
+                rightCol.insertBefore(card, rightCol.firstChild);
+            } else {
+                var content = document.querySelector('.content');
+                if (content) content.insertBefore(card, content.firstChild);
+            }
         }
         card.style.display = '';
 
@@ -81,8 +118,13 @@
                         var b = document.getElementById('du-cv-badge');
                         var ul = document.getElementById('du-cv-uptime-label');
                         if (b) {
-                            b.className = 'c-badge ' + (d.online ? 'c-badge-success' : 'c-badge-danger');
-                            b.innerHTML = '<span class="c-dot ' + (d.online ? 'c-dot-success' : 'c-dot-danger') + '"></span> ' + (d.online ? 'Online' : 'Offline');
+                            if (isLegacy) {
+                                b.className = 'label ' + (d.online ? 'label-success' : 'label-danger');
+                                b.textContent = d.online ? 'Online' : 'Offline';
+                            } else {
+                                b.className = 'c-badge ' + (d.online ? 'c-badge-success' : 'c-badge-danger');
+                                b.innerHTML = '<span class="c-dot ' + (d.online ? 'c-dot-success' : 'c-dot-danger') + '"></span> ' + (d.online ? 'Online' : 'Offline');
+                            }
                         }
                         if (ul) ul.textContent = d.online ? 'Uptime' : 'Last Session';
                         if (d.ip) document.getElementById('du-cv-ip').textContent = d.ip;
@@ -90,6 +132,13 @@
                         if (d.uptime) document.getElementById('du-cv-uptime').textContent = d.uptime;
                         if (d.total) document.getElementById('du-cv-session').textContent = d.total;
                         if (d.service) cfg.service = d.service;
+                        if (tBtn) {
+                            tBtn.disabled = !d.online;
+                            tBtn.title = d.online ? '' : 'User is offline';
+                        }
+                        if (!d.online && tRunning) {
+                            stopT('User is offline');
+                        }
                     })
                     .catch(function() {})
                     .finally(function() {
@@ -173,9 +222,14 @@
                 .then(function(d) {
                     if (!tRunning) return;
                     if (d && d.status === 'success') {
+                        if (!d.online) {
+                            stopT('User is offline');
+                            if (tBtn) { tBtn.disabled = true; tBtn.title = 'User is offline'; }
+                            return;
+                        }
                         document.getElementById('du-cv-dl').textContent = d.download_fmt || '0 bps';
                         document.getElementById('du-cv-ul').textContent = d.upload_fmt || '0 bps';
-                        document.getElementById('du-cv-tstate').textContent = d.online ? 'Live' : 'Offline';
+                        document.getElementById('du-cv-tstate').textContent = 'Live';
                         dl.push(parseFloat(d.download_bps) || 0);
                         ul.push(parseFloat(d.upload_bps) || 0);
                         lbl.push(new Date().toLocaleTimeString([], { hour12: false }));
