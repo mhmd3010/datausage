@@ -1,0 +1,24 @@
+# Changelog
+
+## 1.2.0 — 2026-12-20
+
+### Added
+- **Customer Dashboard:** Added **Monthly Data Usage** card matching native AdminLTE `box` styling (tucked into multi-column desktop grids) with a **Details** link.
+- **Customer Portal `Data Usage` Page:** Added under `AFTER_ORDER` sidebar menu showing **Connection Details** (with live Online/Offline & Uptime check) and **Daily Usage (Last 60 Days)**.
+- **Admin `customers/view`:** Added **Connection Details** card with inline **Refresh** and **Live Traffic** graph, extracted into Smarty templates (`hook_customer_view.tpl`, `hook_customer_dashboard.tpl`, `customer_usage.tpl`).
+- **Live Traffic Poll Setting:** Added configurable polling interval (`200 ms` – `5000 ms`) in Data Usage Settings.
+- Added `preview.png` screenshot to `README.md`.
+
+### Fixed
+- **Legacy PHPNuxBill (`2025.10.25` / `master`) compatibility:**
+  - Auto-register plugin `ui/` directory via `data_usage_ensure_template_dir()` to prevent `Unable to load template 'file:data_usage/dashboard.tpl'`.
+  - Fixed `cron_sync.php` returning `CLI only` on every page load when included by legacy `init.php`.
+  - Added AdminLTE fallback layout and placement for `customers/view` when `.cv-tabs` is absent.
+  - Updated Chart.js options (`grid.drawBorder: false`) for Chart.js v3.5.1 & v4 compatibility and added a notice when Chart.js is not loaded.
+- **Live Traffic Graph:** Styled to match PHPNuxBill's `Uplink traffic` chart, locked axis dimensions (`afterFit`) to prevent resizing/clipping, and disabled/stopped Live Traffic when the user is offline.
+- **Dashboard Refresh:** Fixed `refreshRow()` to update table cells by column index so server-side DataTable rows refresh properly.
+
+## 1.1.5 — 2026-12-15
+- Fixed uptime display in `customers/view`, simplified Connection Details card, and added inline Refresh & Live Traffic controls.
+- Fixed plugin route registration (`register_route`) and delegated MikroTik connections to `Mikrotik::getClient()`.
+- Added Pause/Resume, Clear, window selector, and offline/error states to the Live Traffic modal.

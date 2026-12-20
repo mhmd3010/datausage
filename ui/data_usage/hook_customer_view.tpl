@@ -49,6 +49,7 @@
                 {/if}
                 <a href="{$duConn.detailsUrl|escape}" class="btn btn-sm btn-primary"><i class="fa fa-line-chart"></i> Full Usage</a>
             </div>
+            <div style="margin-top:6px;text-align:right;font-size:10px;opacity:0.45;">Developed by mahmud</div>
         </div>
     </div>
 </div>
