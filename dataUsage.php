@@ -10,6 +10,10 @@
 
 use PEAR2\Net\RouterOS;
 
+if (defined('DATA_USAGE_PLUGIN_VERSION')) {
+    return;
+}
+
 register_menu("Data Usage", true, "data_usage_admin", "AFTER_REPORTS", "fa fa-area-chart", '', 'info', ['SuperAdmin', 'Admin']);
 
 $data_usage_admin_routes = [
