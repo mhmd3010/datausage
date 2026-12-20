@@ -142,6 +142,7 @@
                     responsive: true,
                     maintainAspectRatio: false,
                     animation: false,
+                    layout: { padding: { left: 0, right: 10, top: 4, bottom: 0 } },
                     interaction: { mode: 'index', intersect: false },
                     plugins: {
                         legend: {
@@ -157,8 +158,8 @@
                         }
                     },
                     scales: {
-                        x: { grid: { display: false, drawBorder: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 4, font: { size: 10 }, color: '#94a3b8' } },
-                        y: { beginAtZero: true, suggestedMax: 1000, grid: { color: '#f1f5f9', drawBorder: false }, ticks: { maxTicksLimit: 3, font: { size: 10 }, color: '#64748b', callback: function(v) { return formatBps(v); } } }
+                        x: { afterFit: function(axis) { axis.height = 22; }, grid: { display: false, drawBorder: false }, ticks: { maxRotation: 0, minRotation: 0, autoSkip: true, maxTicksLimit: 4, font: { size: 10 }, color: '#94a3b8' } },
+                        y: { beginAtZero: true, suggestedMax: 1000, afterFit: function(axis) { axis.width = 64; }, grid: { color: '#f1f5f9', drawBorder: false }, ticks: { maxTicksLimit: 3, font: { size: 10 }, color: '#64748b', callback: function(v) { return formatBps(v); } } }
                     }
                 }
             });

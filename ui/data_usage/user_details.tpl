@@ -667,6 +667,9 @@ function initChartJs() {
             responsive: true,
             maintainAspectRatio: false,
             animation: false,
+            layout: {
+                padding: { left: 0, right: 10, top: 4, bottom: 0 }
+            },
             interaction: {
                 mode: 'index',
                 intersect: false
@@ -704,6 +707,7 @@ function initChartJs() {
             },
             scales: {
                 x: {
+                    afterFit: function(axis) { axis.height = 22; },
                     grid: { display: false, drawBorder: false },
                     ticks: {
                         maxRotation: 0,
@@ -717,6 +721,7 @@ function initChartJs() {
                 y: {
                     beginAtZero: true,
                     suggestedMax: 1000,
+                    afterFit: function(axis) { axis.width = 64; },
                     grid: {
                         color: '#f1f5f9',
                         drawBorder: false
