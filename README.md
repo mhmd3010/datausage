@@ -11,6 +11,10 @@
 
 Real-time session tracking and bandwidth monitoring for **MikroTik PPPoE and Hotspot** in PHPNuxBill.
 
+![Data Usage Preview](preview.png)
+
+*Shown with Theme Horizon.*
+
 </div>
 
 ## Features
