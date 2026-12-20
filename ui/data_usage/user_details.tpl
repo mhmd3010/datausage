@@ -621,6 +621,10 @@ function updateStatsSummary() {
 function initChartJs() {
     var canvas = document.getElementById('tm_chart_canvas');
     if (!canvas) return;
+    if (typeof Chart === 'undefined') {
+        $('#tm_error_msg').text('Chart.js is not loaded on this theme/host. Traffic numbers will still update below.').show();
+        return;
+    }
     var ctx = canvas.getContext('2d');
 
     if (tmState.chart) {
@@ -700,8 +704,7 @@ function initChartJs() {
             },
             scales: {
                 x: {
-                    grid: { display: false },
-                    border: { display: false },
+                    grid: { display: false, drawBorder: false },
                     ticks: {
                         maxRotation: 0,
                         minRotation: 0,
@@ -715,9 +718,9 @@ function initChartJs() {
                     beginAtZero: true,
                     suggestedMax: 1000,
                     grid: {
-                        color: '#f1f5f9'
+                        color: '#f1f5f9',
+                        drawBorder: false
                     },
-                    border: { display: false },
                     ticks: {
                         maxTicksLimit: 3,
                         font: { size: 10 },

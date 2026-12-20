@@ -1323,9 +1323,30 @@ function data_usage_get_dev_script()
         . '</script>' . "\n";
 }
 
+function data_usage_ensure_template_dir()
+{
+    global $ui;
+    if (!isset($ui) || !is_object($ui)) {
+        return;
+    }
+    $dir = __DIR__ . '/ui/';
+    $realDir = realpath($dir);
+    if (!$realDir) {
+        return;
+    }
+    $existing = method_exists($ui, 'getTemplateDir') ? (array) $ui->getTemplateDir() : [];
+    foreach ($existing as $d) {
+        if (realpath((string) $d) === $realDir) {
+            return;
+        }
+    }
+    $ui->addTemplateDir($dir, 'data_usage_pkg');
+}
+
 function data_usage_view($template)
 {
     global $ui;
+    data_usage_ensure_template_dir();
     $html = $ui->fetch($template);
     $devScript = data_usage_get_dev_script();
     if (stripos($html, '</body>') !== false) {
@@ -1490,6 +1511,7 @@ function data_usage_hook_view_customer()
         'pollMs'     => data_usage_get_traffic_poll_ms(),
     ]));
 
+    data_usage_ensure_template_dir();
     $rendered = $ui->fetch('data_usage/hook_customer_view.tpl');
     $ui->registerFilter('output', function ($output, $template) use ($rendered) {
         if (stripos($output, '</body>') === false || strpos($output, 'du-customer-connection-card') !== false) {
@@ -1522,6 +1544,7 @@ function data_usage_hook_customer_dashboard()
         'usageUrl'    => getUrl('plugin/data_usage_customer'),
     ]);
 
+    data_usage_ensure_template_dir();
     $rendered = $ui->fetch('data_usage/hook_customer_dashboard.tpl');
     $ui->registerFilter('output', function ($output, $template) use ($rendered) {
         if (stripos($output, '</body>') === false || strpos($output, 'du-customer-dash-row') !== false) {
@@ -1594,6 +1617,7 @@ function data_usage_customer()
     $ui->assign('monthCurFmt', data_usage_format_bytes($summary['month_cur']));
     $ui->assign('dailyRows', $dailyRows);
 
+    data_usage_ensure_template_dir();
     $ui->display('data_usage/customer_usage.tpl');
 }
 

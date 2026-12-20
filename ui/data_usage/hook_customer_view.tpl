@@ -121,7 +121,12 @@
         }
 
         function ensureChart() {
-            if (tChart || typeof Chart === 'undefined') return;
+            if (tChart) return;
+            if (typeof Chart === 'undefined') {
+                var st = document.getElementById('du-cv-tstate');
+                if (st) st.textContent = 'Chart.js not loaded';
+                return;
+            }
             var cv = document.getElementById('du-cv-chart');
             if (!cv) return;
             tChart = new Chart(cv.getContext('2d'), {
@@ -152,8 +157,8 @@
                         }
                     },
                     scales: {
-                        x: { grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 4, font: { size: 10 }, color: '#94a3b8' } },
-                        y: { beginAtZero: true, suggestedMax: 1000, grid: { color: '#f1f5f9' }, border: { display: false }, ticks: { maxTicksLimit: 3, font: { size: 10 }, color: '#64748b', callback: function(v) { return formatBps(v); } } }
+                        x: { grid: { display: false, drawBorder: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 4, font: { size: 10 }, color: '#94a3b8' } },
+                        y: { beginAtZero: true, suggestedMax: 1000, grid: { color: '#f1f5f9', drawBorder: false }, ticks: { maxTicksLimit: 3, font: { size: 10 }, color: '#64748b', callback: function(v) { return formatBps(v); } } }
                     }
                 }
             });
