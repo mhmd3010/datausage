@@ -1,7 +1,7 @@
 {
     "name": "Data Usage",
     "slug": "datausage",
-    "version": "1.2.0",
+    "version": "1.2.1",
     "description": "Real-time PPPoE/Hotspot session tracking, live traffic monitoring, and MikroTik webhook collector for PHPNuxBill.",
     "author": "mhmd3010",
     "url": "https://t.me/mhmd_3010",

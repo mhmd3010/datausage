@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1 — 2026-12-20
+
+### Fixed
+- Added a duplicate-load guard (`if (defined('DATA_USAGE_PLUGIN_VERSION')) return;`) at the top of `dataUsage.php` to prevent `Cannot redeclare` HTTP 500 crashes when duplicate plugin folders exist on case-sensitive Linux servers.
+- Aligned `plugin.json` `"slug"` to `"datausage"` to match the GitHub repository name (`mhmd3010/datausage`) for clean Marketplace installs/uninstalls.
+- Linked author credit (`mahmud`) to `https://t.me/mhmd_3010` without underline in `hook_customer_view.tpl`.
+
 ## 1.2.0 — 2026-12-20
 
 ### Added

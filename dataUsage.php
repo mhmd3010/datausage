@@ -53,7 +53,7 @@ register_menu("Data Usage", false, "data_usage_customer", "AFTER_ORDER", "fa fa-
 register_hook('view_customer', 'data_usage_hook_view_customer');
 register_hook('view_customer_dashboard', 'data_usage_hook_customer_dashboard');
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.2.0');
+define('DATA_USAGE_PLUGIN_VERSION', '1.2.1');
 define('DATA_USAGE_DB_VERSION', '1.0.6');
 
 /**
