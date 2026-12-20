@@ -396,18 +396,19 @@ function refreshRow(username, routerId, service, btn) {
         dataType: 'json',
         success: function(res) {
             $btn.html(origHtml).prop('disabled', false);
+            var $tds = $tr.find('td');
             if (res.status === 'success' && res.online) {
                 var ipMacHtml = '<span style="font-family: monospace; font-size: 11px;">' + (res.ip || '-') + '</span>';
                 if (res.mac) {
                     ipMacHtml += '<br><span class="text-muted" style="font-family: monospace; font-size: 11px;">' + res.mac + '</span>';
                 }
-                $tr.find('.col-ip-mac').html(ipMacHtml);
-                $tr.find('.col-status').html('<span class="label label-success">Online</span>').attr('data-search', 'Online').attr('data-order', '1');
-                $tr.find('.col-uptime').html('<span class="text-primary" style="font-weight: 600;">' + (res.uptime || '-') + '</span>');
-                $tr.find('.col-last-seen').html('<span class="label label-success">Now</span>');
-                $tr.find('.col-upload').html('<span class="text-info">' + res.upload + '</span>');
-                $tr.find('.col-download').html('<span class="text-success">' + res.download + '</span>');
-                $tr.find('.col-total').html('<strong>' + res.total + '</strong>');
+                $tds.eq(2).html(ipMacHtml);
+                $tds.eq(3).html('<span class="label label-success">Online</span>');
+                $tds.eq(4).html('<span class="text-primary" style="font-weight: 600;">' + (res.uptime || '-') + '</span>');
+                $tds.eq(5).html('<span class="label label-success">Now</span>');
+                $tds.eq(6).html('<span class="text-info">' + res.upload + '</span>');
+                $tds.eq(7).html('<span class="text-success">' + res.download + '</span>');
+                $tds.eq(8).html('<strong>' + res.total + '</strong>');
 
                 // Flash subtle green highlight
                 $tr.css({ 'background-color': '#d1fae5', 'transition': 'background-color 0.3s ease' });
@@ -416,10 +417,10 @@ function refreshRow(username, routerId, service, btn) {
                 }, 1000);
             } else if (res.status === 'success' && !res.online) {
                 var ipMacHtml = (res.mac && res.mac !== '-') ? '<span class="text-muted" style="font-family: monospace; font-size: 11px;">' + res.mac + '</span>' : '<span class="text-muted">-</span>';
-                $tr.find('.col-ip-mac').html(ipMacHtml);
-                $tr.find('.col-status').html('<span class="label label-default">Offline</span>').attr('data-search', 'Offline').attr('data-order', '2');
-                $tr.find('.col-uptime').html('<span class="text-muted">-</span>').attr('data-sort', '0');
-                $tr.find('.col-last-seen').html('<small class="text-muted">' + (res.last_logged_out || 'Offline') + '</small>');
+                $tds.eq(2).html(ipMacHtml);
+                $tds.eq(3).html('<span class="label label-default">Offline</span>');
+                $tds.eq(4).html('<span class="text-muted">-</span>');
+                $tds.eq(5).html('<small class="text-muted">' + (res.last_logged_out || 'Offline') + '</small>');
                 $tr.css({ 'background-color': '#fee2e2', 'transition': 'background-color 0.3s ease' });
                 setTimeout(function() {
                     $tr.css({ 'background-color': '', 'transition': 'background-color 1s ease' });
