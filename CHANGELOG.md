@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 — 2026-12-21
+
+### Changed
+- Aligned plugin layout with flat Legacy-first architecture (same as EPONManager): single `dataUsage.php` + `ui/data_usage/*.tpl`.
+- Moved CLI cron sync inline into `dataUsage.php --cron` (with a per-install non-blocking lock file) and removed `includes/data_usage_cron.php`.
+- Removed `plugin.json` and always register menus/routes via `register_menu()`.
+- Standardized the PHP file header comment.
+- Replaced `'w'` redirect toast statuses with `'e'` so partial/validation errors show honestly in PHPNuxBill (which renders any non-`'s'` status as a red error toast).
+
 ## 1.3.0 — 2026-12-21
 
 ### Changed

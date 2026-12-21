@@ -1,12 +1,15 @@
 <?php
 
 /**
- * Bismillahir Rahmanir Rahim
- * FREE PALESTINE
- * Plugin Name: Data Usage
- * Author: mahmud
- * Contact: https://t.me/mhmd_3010
- */
+ *  Bismillahir Rahmanir Rahim
+ *
+ *  PHP Mikrotik Billing (https://github.com/hotspotbilling/phpnuxbill/)
+ *  by https://t.me/ibnux
+ *
+ *  Data Usage Plugin by Mahmud
+ *  GitHub: https://github.com/mhmd3010
+ *  Telegram: https://t.me/mhmd_3010
+ **/
 
 use PEAR2\Net\RouterOS;
 
@@ -14,17 +17,11 @@ if (defined('DATA_USAGE_PLUGIN_VERSION')) {
     return;
 }
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.3.0');
+define('DATA_USAGE_PLUGIN_VERSION', '1.4.0');
 define('DATA_USAGE_DB_VERSION', '1.0.6');
-define(
-    'DATA_USAGE_PLUGIN_DIR',
-    is_dir(__DIR__ . '/dataUsage')
-        ? __DIR__ . '/dataUsage'
-        : (is_dir(__DIR__ . '/datausage') ? __DIR__ . '/datausage' : __DIR__)
-);
+define('DATA_USAGE_PLUGIN_DIR', __DIR__);
 
-// Ultimate registers menus & routes from plugin.json; register in PHP only on Legacy.
-if (!function_exists('register_route') && function_exists('register_menu')) {
+if (function_exists('register_menu')) {
     register_menu("Data Usage", true, "data_usage_admin", "AFTER_REPORTS", "fa fa-area-chart", '', 'info', ['SuperAdmin', 'Admin']);
     register_menu("Data Usage", false, "data_usage_customer", "AFTER_ORDER", "fa fa-area-chart");
 
@@ -1983,7 +1980,7 @@ function data_usage_admin()
     $ui->assign('sessions', $sessionsFormatted);
 
     $ui->assign('cronInfo', data_usage_get_cron_info());
-    $ui->assign('cronCommand', '*/5 * * * * php ' . DATA_USAGE_PLUGIN_DIR . '/includes/data_usage_cron.php >/dev/null 2>&1');
+    $ui->assign('cronCommand', '*/5 * * * * php ' . DATA_USAGE_PLUGIN_DIR . '/dataUsage.php --cron >/dev/null 2>&1');
     $ui->assign('csrf_token', data_usage_csrf_token());
     data_usage_view('data_usage/dashboard.tpl');
 }
@@ -2444,7 +2441,7 @@ function data_usage_scripts()
     $ui->assign('logRetentionDays', (int)data_usage_get_config('data_usage_log_retention_days', '30'));
     $ui->assign('trafficPollMs', data_usage_get_traffic_poll_ms());
     $ui->assign('cronInfo', data_usage_get_cron_info());
-    $ui->assign('cronCommand', '*/5 * * * * php ' . DATA_USAGE_PLUGIN_DIR . '/includes/data_usage_cron.php >/dev/null 2>&1');
+    $ui->assign('cronCommand', '*/5 * * * * php ' . DATA_USAGE_PLUGIN_DIR . '/dataUsage.php --cron >/dev/null 2>&1');
     $ui->assign('csrf_token', data_usage_csrf_token());
 
     data_usage_view('data_usage/scripts.tpl');
@@ -2471,7 +2468,7 @@ function data_usage_manage_profile_scripts()
     }
 
     if (empty($selectedPpp) && empty($selectedHs)) {
-        r2(getUrl('plugin/data_usage_scripts&router_id=' . $routerId), 'w', 'Please select at least one profile.');
+        r2(getUrl('plugin/data_usage_scripts&router_id=' . $routerId), 'e', 'Please select at least one profile.');
     }
 
     $router = ORM::for_table('tbl_routers')->where('enabled', '1')->find_one($routerId);
@@ -2625,7 +2622,7 @@ function data_usage_logs()
     $ui->assign('logs', $logsFormatted);
     $ui->assign('totalLogs', count($logsFormatted));
     $ui->assign('cronInfo', data_usage_get_cron_info());
-    $ui->assign('cronCommand', '*/5 * * * * php ' . DATA_USAGE_PLUGIN_DIR . '/includes/data_usage_cron.php >/dev/null 2>&1');
+    $ui->assign('cronCommand', '*/5 * * * * php ' . DATA_USAGE_PLUGIN_DIR . '/dataUsage.php --cron >/dev/null 2>&1');
     $ui->assign('csrf_token', data_usage_csrf_token());
 
     data_usage_view('data_usage/logs.tpl');
@@ -3629,7 +3626,7 @@ function data_usage_sync()
         return;
     }
 
-    r2(getUrl('plugin/data_usage_admin'), !empty($errors) ? 'w' : 's', $msg);
+    r2(getUrl('plugin/data_usage_admin'), !empty($errors) ? 'e' : 's', $msg);
 }
 
 /**
@@ -3945,7 +3942,7 @@ function data_usage_install_poller()
     if (!empty($success)) {
         $msg = implode('; ', $success);
         if (!empty($errors)) $msg .= ' (Errors: ' . implode('; ', $errors) . ')';
-        r2($redirectUrl, !empty($errors) ? 'w' : 's', $msg);
+        r2($redirectUrl, !empty($errors) ? 'e' : 's', $msg);
     } else {
         r2($redirectUrl, 'e', implode('; ', $errors));
     }
@@ -4033,9 +4030,34 @@ function data_usage_remove_poller()
     if (!empty($success)) {
         $msg = implode('; ', $success);
         if (!empty($errors)) $msg .= ' (Errors: ' . implode('; ', $errors) . ')';
-        r2($redirectUrl, !empty($errors) ? 'w' : 's', $msg);
+        r2($redirectUrl, !empty($errors) ? 'e' : 's', $msg);
     } else {
         r2($redirectUrl, 'e', implode('; ', $errors));
     }
 }
 
+
+// ============================================================================
+// CLI Cron Entry Point
+// ============================================================================
+
+// Run scheduled sync directly: php /path/to/phpnuxbill/system/plugin/dataUsage.php --cron
+if (PHP_SAPI === 'cli' && in_array('--cron', $argv ?? [], true) && realpath($argv[0] ?? '') === __FILE__) {
+    $lockFile = sys_get_temp_dir() . '/data_usage_cron_' . sha1(DATA_USAGE_PLUGIN_DIR) . '.lock';
+    $lockFp = @fopen($lockFile, 'c');
+    if ($lockFp && !flock($lockFp, LOCK_EX | LOCK_NB)) {
+        exit(0); // previous sync still running
+    }
+
+    $root = dirname(__DIR__, 2);
+    if (!class_exists('ORM')) {
+        if (!is_file($root . '/init.php')) {
+            fwrite(STDERR, "Could not locate PHPNuxBill init.php at {$root}/init.php\n");
+            exit(1);
+        }
+        require_once $root . '/init.php';
+    }
+
+    data_usage_sync(true);
+    exit(0);
+}

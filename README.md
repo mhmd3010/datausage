@@ -27,23 +27,23 @@ Real-time session tracking and bandwidth monitoring for **MikroTik PPPoE and Hot
 
 ## Install
 
-### Option 1: Marketplace / Plugin Manager (Recommended)
-1. Open **Marketplace → Plugins** (or **Plugin Manager**) in PHPNuxBill Admin.
-2. Install **Data Usage** from the store, or upload the `dataUsage` `.zip` / GitHub URL (`https://github.com/mhmd3010/datausage`).
-3. Activate the plugin.
-
-### Option 2: Manual
-Copy the `dataUsage` folder into `system/plugin/`:
+### Manual (Legacy flat plugin)
+Copy `dataUsage.php` and `ui/data_usage/` into `system/plugin/`:
 
 ```bash
-cp -r dataUsage /path/to/phpnuxbill/system/plugin/
+cp dataUsage.php /path/to/phpnuxbill/system/plugin/
+cp -r ui/data_usage /path/to/phpnuxbill/system/plugin/ui/
 ```
 
 ## Setup
 
 1. Open **Data Usage** from the admin sidebar.
 2. Go to **Router Setup / Settings** to deploy the PPPoE/Hotspot profile scripts and poller to your MikroTik routers.
-3. *(Optional)* Set `data_usage_webhook_token` in `tbl_appconfig` to require a token on incoming webhook requests.
+3. *(Optional)* Add the CLI cron job shown in Settings:
+   ```cron
+   */5 * * * * php /path/to/phpnuxbill/system/plugin/dataUsage.php --cron >/dev/null 2>&1
+   ```
+4. *(Optional)* Set `data_usage_webhook_token` in `tbl_appconfig` to require a token on incoming webhook requests.
 
 ## Specifications
 
