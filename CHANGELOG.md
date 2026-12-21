@@ -3,7 +3,7 @@
 ## 1.4.0 — 2026-12-21
 
 ### Changed
-- Aligned plugin layout with flat Legacy-first architecture (same as EPONManager): single `dataUsage.php` + `ui/data_usage/*.tpl`.
+- Aligned plugin layout with PHPNuxBill Legacy's native `plugin/` installer format (same as EPONManager): `plugin/dataUsage.php` + `plugin/ui/data_usage/*.tpl`.
 - Moved CLI cron sync inline into `dataUsage.php --cron` (with a per-install non-blocking lock file) and removed `includes/data_usage_cron.php`.
 - Removed `plugin.json` and always register menus/routes via `register_menu()`.
 - Standardized the PHP file header comment.
