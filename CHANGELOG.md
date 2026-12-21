@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 — 2026-12-21
+
+### Changed
+- Kept `dataUsage.php` and `plugin.json` at the repo root so both **Legacy** (`glob('system/plugin/*.php')`) and **Ultimate** (`PluginLoader` folder plugin) work out of the box from one repo.
+- Moved `cron_sync.php` to `includes/data_usage_cron.php` (now the only root PHP file is `dataUsage.php`), and auto-detects `init.php` for both Legacy and Ultimate installs.
+- Removed unused empty folders (`assets/`, `controllers/`, `lan/`).
+- Added full `routes` and `menus` declarations to `plugin.json`.
+- On Ultimate, menus and routes are registered only from `plugin.json` to avoid duplicate sidebar entries; PHP `register_menu()` runs only on Legacy.
+- Replaced core `Csrf::` calls with a dedicated session CSRF token helper so forms work reliably even on Legacy installs where `csrf_enabled` is off.
+- Cleaned up admin templates to use core Bootstrap/AdminLTE classes instead of hardcoded inline colors.
+
 ## 1.2.1 — 2026-12-20
 
 ### Fixed

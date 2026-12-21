@@ -14,47 +14,67 @@ if (defined('DATA_USAGE_PLUGIN_VERSION')) {
     return;
 }
 
-register_menu("Data Usage", true, "data_usage_admin", "AFTER_REPORTS", "fa fa-area-chart", '', 'info', ['SuperAdmin', 'Admin']);
+define('DATA_USAGE_PLUGIN_VERSION', '1.3.0');
+define('DATA_USAGE_DB_VERSION', '1.0.6');
+define(
+    'DATA_USAGE_PLUGIN_DIR',
+    is_dir(__DIR__ . '/dataUsage')
+        ? __DIR__ . '/dataUsage'
+        : (is_dir(__DIR__ . '/datausage') ? __DIR__ . '/datausage' : __DIR__)
+);
 
-$data_usage_admin_routes = [
-    'data_usage_history',
-    'data_usage_user',
-    'data_usage_scripts',
-    'data_usage_logs',
-    'data_usage_clear_logs',
-    'data_usage_sync',
-    'data_usage_export',
-    'data_usage_disconnect',
-    'data_usage_install_poller',
-    'data_usage_remove_poller',
-    'data_usage_manage_profile_scripts',
-    'data_usage_live_status',
-    'data_usage_async_routers_status',
-    'data_usage_live_traffic',
-];
-foreach ($data_usage_admin_routes as $fn) {
-    if (function_exists('register_route')) {
-        register_route($fn, 'admin');
-    } else {
+// Ultimate registers menus & routes from plugin.json; register in PHP only on Legacy.
+if (!function_exists('register_route') && function_exists('register_menu')) {
+    register_menu("Data Usage", true, "data_usage_admin", "AFTER_REPORTS", "fa fa-area-chart", '', 'info', ['SuperAdmin', 'Admin']);
+    register_menu("Data Usage", false, "data_usage_customer", "AFTER_ORDER", "fa fa-area-chart");
+
+    $data_usage_admin_routes = [
+        'data_usage_history',
+        'data_usage_user',
+        'data_usage_scripts',
+        'data_usage_logs',
+        'data_usage_clear_logs',
+        'data_usage_sync',
+        'data_usage_export',
+        'data_usage_disconnect',
+        'data_usage_install_poller',
+        'data_usage_remove_poller',
+        'data_usage_manage_profile_scripts',
+        'data_usage_live_status',
+        'data_usage_async_routers_status',
+        'data_usage_live_traffic',
+    ];
+    foreach ($data_usage_admin_routes as $fn) {
         register_menu("", true, $fn, "", "", '', '', ['SuperAdmin', 'Admin']);
     }
-}
 
-foreach (['data_usage_webhook', 'data_usage_collector', 'data_usage_api', 'dataUsage_webhook'] as $fn) {
-    if (function_exists('register_route')) {
-        register_route($fn, 'public');
-    } else {
+    foreach (['data_usage_webhook', 'data_usage_collector', 'data_usage_api', 'dataUsage_webhook'] as $fn) {
         register_menu("", false, $fn, "", "");
     }
 }
 
-register_menu("Data Usage", false, "data_usage_customer", "AFTER_ORDER", "fa fa-area-chart");
-
 register_hook('view_customer', 'data_usage_hook_view_customer');
 register_hook('view_customer_dashboard', 'data_usage_hook_customer_dashboard');
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.2.1');
-define('DATA_USAGE_DB_VERSION', '1.0.6');
+function data_usage_csrf_token()
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        @session_start();
+    }
+    if (empty($_SESSION['data_usage_csrf_token'])) {
+        $_SESSION['data_usage_csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['data_usage_csrf_token'];
+}
+
+function data_usage_csrf_check($token)
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        @session_start();
+    }
+    $expected = (string) ($_SESSION['data_usage_csrf_token'] ?? '');
+    return $expected !== '' && is_string($token) && hash_equals($expected, $token);
+}
 
 /**
  * Auto-initialize Database Tables
@@ -1333,7 +1353,7 @@ function data_usage_ensure_template_dir()
     if (!isset($ui) || !is_object($ui)) {
         return;
     }
-    $dir = __DIR__ . '/ui/';
+    $dir = DATA_USAGE_PLUGIN_DIR . '/ui/';
     $realDir = realpath($dir);
     if (!$realDir) {
         return;
@@ -1963,8 +1983,8 @@ function data_usage_admin()
     $ui->assign('sessions', $sessionsFormatted);
 
     $ui->assign('cronInfo', data_usage_get_cron_info());
-    $ui->assign('cronCommand', '*/5 * * * * php ' . __DIR__ . '/cron_sync.php >/dev/null 2>&1');
-    $ui->assign('csrf_token', Csrf::generateAndStoreToken());
+    $ui->assign('cronCommand', '*/5 * * * * php ' . DATA_USAGE_PLUGIN_DIR . '/includes/data_usage_cron.php >/dev/null 2>&1');
+    $ui->assign('csrf_token', data_usage_csrf_token());
     data_usage_view('data_usage/dashboard.tpl');
 }
 
@@ -2324,7 +2344,7 @@ function data_usage_user()
     $ui->assign('activeRouterId', $activeRouterId);
     $ui->assign('activeService', $activeService);
     $ui->assign('trafficPollMs', data_usage_get_traffic_poll_ms());
-    $ui->assign('csrf_token', Csrf::generateAndStoreToken());
+    $ui->assign('csrf_token', data_usage_csrf_token());
 
     data_usage_view('data_usage/user_details.tpl');
 }
@@ -2340,7 +2360,7 @@ function data_usage_scripts()
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_traffic_settings'])) {
         $csrf_token = $_POST['csrf_token'] ?? '';
-        if (!Csrf::check($csrf_token)) {
+        if (!data_usage_csrf_check($csrf_token)) {
             r2(getUrl('plugin/data_usage_scripts'), 'e', 'Security token expired. Please try again.');
         }
         if (isset($_POST['log_retention_days'])) {
@@ -2424,8 +2444,8 @@ function data_usage_scripts()
     $ui->assign('logRetentionDays', (int)data_usage_get_config('data_usage_log_retention_days', '30'));
     $ui->assign('trafficPollMs', data_usage_get_traffic_poll_ms());
     $ui->assign('cronInfo', data_usage_get_cron_info());
-    $ui->assign('cronCommand', '*/5 * * * * php ' . __DIR__ . '/cron_sync.php >/dev/null 2>&1');
-    $ui->assign('csrf_token', Csrf::generateAndStoreToken());
+    $ui->assign('cronCommand', '*/5 * * * * php ' . DATA_USAGE_PLUGIN_DIR . '/includes/data_usage_cron.php >/dev/null 2>&1');
+    $ui->assign('csrf_token', data_usage_csrf_token());
 
     data_usage_view('data_usage/scripts.tpl');
 }
@@ -2437,7 +2457,7 @@ function data_usage_manage_profile_scripts()
 {
     data_usage_require_admin();
     $csrf_token = $_POST['csrf_token'] ?? '';
-    if (!Csrf::check($csrf_token)) {
+    if (!data_usage_csrf_check($csrf_token)) {
         r2(getUrl('plugin/data_usage_scripts'), 'e', 'Security token expired. Please try again.');
     }
 
@@ -2605,8 +2625,8 @@ function data_usage_logs()
     $ui->assign('logs', $logsFormatted);
     $ui->assign('totalLogs', count($logsFormatted));
     $ui->assign('cronInfo', data_usage_get_cron_info());
-    $ui->assign('cronCommand', '*/5 * * * * php ' . __DIR__ . '/cron_sync.php >/dev/null 2>&1');
-    $ui->assign('csrf_token', Csrf::generateAndStoreToken());
+    $ui->assign('cronCommand', '*/5 * * * * php ' . DATA_USAGE_PLUGIN_DIR . '/includes/data_usage_cron.php >/dev/null 2>&1');
+    $ui->assign('csrf_token', data_usage_csrf_token());
 
     data_usage_view('data_usage/logs.tpl');
 }
@@ -2618,7 +2638,7 @@ function data_usage_clear_logs()
 {
     data_usage_require_admin();
     $csrf_token = $_POST['csrf_token'] ?? $_GET['csrf_token'] ?? '';
-    if (!Csrf::check($csrf_token)) {
+    if (!data_usage_csrf_check($csrf_token)) {
         r2(getUrl('plugin/data_usage_logs'), 'e', 'Security token expired. Please try again.');
     }
 
@@ -3681,7 +3701,7 @@ function data_usage_disconnect()
         $redirectUrl = getUrl('plugin/data_usage_admin');
     }
 
-    if (!Csrf::check($_POST['csrf_token'] ?? '')) {
+    if (!data_usage_csrf_check($_POST['csrf_token'] ?? '')) {
         r2($redirectUrl, 'e', 'Security token expired. Please try again.');
     }
 
@@ -3891,7 +3911,7 @@ function data_usage_install_poller()
 {
     data_usage_require_admin();
     $csrf_token = $_POST['csrf_token'] ?? $_GET['csrf_token'] ?? '';
-    if (!Csrf::check($csrf_token)) {
+    if (!data_usage_csrf_check($csrf_token)) {
         r2(getUrl('plugin/data_usage_scripts'), 'e', 'Security token expired. Please try again.');
     }
 
@@ -3979,7 +3999,7 @@ function data_usage_remove_poller()
 {
     data_usage_require_admin();
     $csrf_token = $_POST['csrf_token'] ?? $_GET['csrf_token'] ?? '';
-    if (!Csrf::check($csrf_token)) {
+    if (!data_usage_csrf_check($csrf_token)) {
         r2(getUrl('plugin/data_usage_scripts'), 'e', 'Security token expired. Please try again.');
     }
 
