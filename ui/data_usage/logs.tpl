@@ -41,44 +41,44 @@ table th {
 <!-- Delete / Prune Logs Modal -->
 <div class="modal fade" id="deleteLogsModal" tabindex="-1" role="dialog" aria-labelledby="deleteLogsModalLabel" aria-hidden="true">
     <div class="modal-dialog" role="document" style="max-width: 480px;">
-        <div class="modal-content" style="border-radius: 8px; overflow: hidden; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15); border: 1px solid #e2e8f0;">
-            <div class="modal-header" style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 12px 18px;">
+        <div class="modal-content">
+            <div class="modal-header">
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title" id="deleteLogsModalLabel" style="font-weight: 700; color: #1e293b; margin: 0;">
+                <h4 class="modal-title" id="deleteLogsModalLabel" style="font-weight: 700; margin: 0;">
                      Delete Activity Logs
                 </h4>
             </div>
             <form method="POST" action="{$_url}plugin/data_usage_clear_logs" id="deleteLogsForm">
                 <input type="hidden" name="csrf_token" value="{$csrf_token}">
                 <div class="modal-body" style="padding: 20px;">
-                    <p style="font-size: 13px; color: #64748b; margin-bottom: 16px;">
+                    <p class="text-muted" style="font-size: 13px; margin-bottom: 16px;">
                         Choose whether to prune older logs while keeping recent records, or wipe all logs permanently.
                     </p>
                     
-                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px; margin-bottom: 14px;">
+                    <div class="panel panel-default" style="margin-bottom: 14px;"><div class="panel-body">
                         <div class="radio" style="margin-top: 0; margin-bottom: 8px;">
-                            <label style="font-weight: 600; color: #1e293b;">
+                            <label style="font-weight: 600;">
                                 <input type="radio" name="delete_action" id="delete_older" value="older" checked onchange="toggleDeleteDays()">
                                 Keep recent logs and delete older
                             </label>
                         </div>
                         <div id="keepDaysGroup" style="margin-left: 20px; display: flex; align-items: center; gap: 8px;">
-                            <span style="font-size: 12px; color: #475569;">Keep logs for:</span>
+                            <span class="text-muted" style="font-size: 12px;">Keep logs for:</span>
                             <input type="number" id="keep_days_input" name="keep_days" class="form-control input-sm" value="7" min="1" max="365" style="width: 75px; font-weight: 600;">
-                            <span style="font-size: 12px; color: #475569;">days (delete older)</span>
+                            <span class="text-muted" style="font-size: 12px;">days (delete older)</span>
                         </div>
-                    </div>
+                    </div></div>
 
-                    <div style="background: #fff5f5; border: 1px solid #fecaca; border-radius: 6px; padding: 14px;">
+                    <div class="panel panel-danger" style="margin-bottom: 0;"><div class="panel-body">
                         <div class="radio" style="margin-top: 0; margin-bottom: 0;">
-                            <label style="font-weight: 600; color: #991b1b;">
+                            <label class="text-danger" style="font-weight: 600;">
                                 <input type="radio" name="delete_action" id="delete_all" value="all" onchange="toggleDeleteDays()">
                                 Delete ALL logs permanently
                             </label>
                         </div>
-                    </div>
+                    </div></div>
                 </div>
-                <div class="modal-footer" style="padding: 12px 18px; background: #f8fafc; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 8px;">
+                <div class="modal-footer">
                     <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">Cancel</button>
                     <button type="button" class="btn btn-danger btn-sm" onclick="submitDeleteLogs()">
                          Delete Logs

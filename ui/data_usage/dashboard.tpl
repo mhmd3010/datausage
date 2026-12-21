@@ -180,7 +180,7 @@ body.dark-mode .filter-toolbar,
                 <i class="fa fa-arrow-left"></i> Back
             </a>
             {/if}
-            <h3 class="data-usage-header-title" style="margin: 0; font-size: 20px; font-weight: 700; color: #1e293b; cursor: pointer;" title="Data Usage Engine">
+            <h3 class="data-usage-header-title" style="margin: 0; font-size: 20px; font-weight: 700; cursor: pointer;" title="Data Usage Engine">
                 <i class="fa fa-dashboard text-primary"></i> Dashboard {if $filterRouter > 0}- {$currentRouter->name}{/if}
             </h3>
         </div>

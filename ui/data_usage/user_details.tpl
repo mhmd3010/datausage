@@ -14,8 +14,8 @@ table th {
             <a href="javascript:history.back()" class="btn btn-sm btn-default" style="font-weight: 600; border-radius: 6px;">
                 <i class="fa fa-arrow-left"></i> Back
             </a>
-            <h3 class="data-usage-header-title" style="margin: 0; font-size: 22px; font-weight: 700; color: #1e293b; cursor: pointer;" title="Data Usage Engine">
-                <i class="fa fa-user text-primary"></i> User Details - {$username} {if $targetRouter}<span style="font-size: 16px; font-weight: normal; color: #64748b;">({$targetRouter->name})</span>{/if}
+            <h3 class="data-usage-header-title" style="margin: 0; font-size: 22px; font-weight: 700; cursor: pointer;" title="Data Usage Engine">
+                <i class="fa fa-user text-primary"></i> User Details - {$username} {if $targetRouter}<small class="text-muted">({$targetRouter->name})</small>{/if}
             </h3>
         </div>
         <div class="btn-group">
@@ -125,7 +125,7 @@ table th {
                     <button type="button" class="btn btn-xs btn-default" onclick="checkLiveStatus('{$username}', '{$userRouterId}', 'all', this)" style="font-weight: 600;">
                         Check Live Status
                     </button>
-                    <button type="button" class="btn btn-xs btn-info" onclick="openTrafficModal('{$username}', '{$userRouterId}', '{$userService}')" style="font-weight: 600; background-color: #0284c7; border-color: #0284c7;">
+                    <button type="button" class="btn btn-xs btn-info" onclick="openTrafficModal('{$username}', '{$userRouterId}', '{$userService}')" style="font-weight: 600;">
                         Monitor Traffic
                     </button>
                     {/if}
@@ -223,9 +223,9 @@ table th {
 <!-- Traffic Monitor Modal -->
 <div class="modal fade" id="trafficModal" tabindex="-1" role="dialog">
     <div class="modal-dialog modal-lg" role="document" style="max-width: 680px; margin: 30px auto;">
-        <div class="modal-content" style="border-radius: 8px; overflow: hidden; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15); border: 1px solid #e2e8f0;">
-            <div class="modal-header" style="background: #ffffff; border-bottom: 1px solid #e2e8f0; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px;">
-                <h4 class="modal-title" style="margin: 0; font-size: 15px; font-weight: 700; color: #1e293b; text-align: left;">
+        <div class="modal-content">
+            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                <h4 class="modal-title" style="margin: 0; font-size: 15px; font-weight: 700; text-align: left;">
                     Live Traffic - <span id="tm_username">{$username}</span>
                 </h4>
                 <div style="display: flex; align-items: center; gap: 8px;">
@@ -240,48 +240,54 @@ table th {
                     </span>
                 </div>
             </div>
-            <div class="modal-body" style="padding: 16px; background: #fafafa;">
+            <div class="modal-body" style="padding: 16px;">
                 <div id="tm_error_msg" class="alert alert-warning" style="display: none; padding: 6px 10px; margin-bottom: 10px; font-size: 12px;"></div>
                 <!-- Chart.js Graph Canvas -->
-                <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);">
-                    <div style="position: relative; height: 190px; width: 100%;">
-                        <canvas id="tm_chart_canvas"></canvas>
+                <div class="panel panel-default" style="margin-bottom: 14px;">
+                    <div class="panel-body" style="padding: 12px 14px;">
+                        <div style="position: relative; height: 190px; width: 100%;">
+                            <canvas id="tm_chart_canvas"></canvas>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Bottom Stats Cards (Matching User Reference) -->
-                <div class="row" style="margin-top: 14px; margin-bottom: 0;">
+                <!-- Bottom Stats Cards -->
+                <div class="row" style="margin-bottom: 0;">
                     <div class="col-sm-6 col-xs-12" style="margin-bottom: 10px;">
-                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-left: 4px solid #1d72b8; border-radius: 4px; padding: 12px 15px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
-                            <div style="font-size: 11px; font-weight: 700; color: #1d72b8; letter-spacing: 0.5px; text-transform: uppercase;">
-                                DOWNLOAD (TX)
-                            </div>
-                            <div style="margin-top: 4px; display: flex; align-items: baseline; gap: 6px;">
-                                <span id="tm_download_rate" style="font-size: 20px; font-weight: 700; color: #1d72b8; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">0 bps</span>
-                                <span id="tm_download_state" class="text-muted" style="font-size: 12px;">(Live)</span>
-                            </div>
-                            <div id="tm_download_stats" class="text-muted" style="font-size: 11px; margin-top: 4px; line-height: 1.3;">
-                                Min: 0 bps | Avg: 0 bps | Max: 0 bps
+                        <div class="panel panel-primary" style="margin-bottom: 0;">
+                            <div class="panel-body" style="padding: 12px 15px;">
+                                <div class="text-primary" style="font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;">
+                                    Download
+                                </div>
+                                <div style="margin-top: 4px; display: flex; align-items: baseline; gap: 6px;">
+                                    <span id="tm_download_rate" class="text-primary" style="font-size: 20px; font-weight: 700;">0 bps</span>
+                                    <span id="tm_download_state" class="text-muted" style="font-size: 12px;">(Live)</span>
+                                </div>
+                                <div id="tm_download_stats" class="text-muted" style="font-size: 11px; margin-top: 4px; line-height: 1.3;">
+                                    Min: 0 bps | Avg: 0 bps | Max: 0 bps
+                                </div>
                             </div>
                         </div>
                     </div>
                     <div class="col-sm-6 col-xs-12" style="margin-bottom: 10px;">
-                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-left: 4px solid #7e22ce; border-radius: 4px; padding: 12px 15px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);">
-                            <div style="font-size: 11px; font-weight: 700; color: #7e22ce; letter-spacing: 0.5px; text-transform: uppercase;">
-                                UPLOAD (RX)
-                            </div>
-                            <div style="margin-top: 4px; display: flex; align-items: baseline; gap: 6px;">
-                                <span id="tm_upload_rate" style="font-size: 20px; font-weight: 700; color: #7e22ce; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">0 bps</span>
-                                <span id="tm_upload_state" class="text-muted" style="font-size: 12px;">(Live)</span>
-                            </div>
-                            <div id="tm_upload_stats" class="text-muted" style="font-size: 11px; margin-top: 4px; line-height: 1.3;">
-                                Min: 0 bps | Avg: 0 bps | Max: 0 bps
+                        <div class="panel panel-warning" style="margin-bottom: 0;">
+                            <div class="panel-body" style="padding: 12px 15px;">
+                                <div class="text-warning" style="font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;">
+                                    Upload
+                                </div>
+                                <div style="margin-top: 4px; display: flex; align-items: baseline; gap: 6px;">
+                                    <span id="tm_upload_rate" class="text-warning" style="font-size: 20px; font-weight: 700;">0 bps</span>
+                                    <span id="tm_upload_state" class="text-muted" style="font-size: 12px;">(Live)</span>
+                                </div>
+                                <div id="tm_upload_stats" class="text-muted" style="font-size: 11px; margin-top: 4px; line-height: 1.3;">
+                                    Min: 0 bps | Avg: 0 bps | Max: 0 bps
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="modal-footer" style="padding: 10px 18px; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+            <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
                 <div>
                     <button type="button" id="tm_pause_btn" class="btn btn-sm btn-warning" onclick="toggleTrafficPause()" style="font-weight: 600;">
                         Pause

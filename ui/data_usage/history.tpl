@@ -15,7 +15,7 @@ table th {
             <a href="javascript:history.back()" class="btn btn-sm btn-default" style="font-weight: 600; border-radius: 6px;">
                 <i class="fa fa-arrow-left"></i> Back
             </a>
-            <h3 style="margin: 0; font-size: 22px; font-weight: 700; color: #1e293b;">
+            <h3 style="margin: 0; font-size: 22px; font-weight: 700;">
                 Daily Usage History
             </h3>
         </div>
@@ -83,22 +83,22 @@ table th {
 
             <!-- Main Panel Body with Integrated Filter Toolbar -->
             <div class="panel-body" style="padding: 15px;">
-                <div style="margin-bottom: 15px; padding: 10px 14px; background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0;">
+                <div class="well well-sm" style="margin-bottom: 15px;">
                     <form method="GET" action="{$_url}plugin/data_usage_history" class="form-inline" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0;">
                         <input type="hidden" name="_route" value="plugin/data_usage_history">
 
                         <div class="form-group" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;">
-                            <label style="margin: 0; font-weight: 600; font-size: 12px; color: #475569;">From:</label>
+                            <label style="margin: 0; font-weight: 600; font-size: 12px;">From:</label>
                             <input type="date" name="start_date" class="form-control input-sm" value="{$startDate}" style="border-radius: 4px;">
                         </div>
 
                         <div class="form-group" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;">
-                            <label style="margin: 0; font-weight: 600; font-size: 12px; color: #475569;">To:</label>
+                            <label style="margin: 0; font-weight: 600; font-size: 12px;">To:</label>
                             <input type="date" name="end_date" class="form-control input-sm" value="{$endDate}" style="border-radius: 4px;">
                         </div>
 
                         <div class="form-group" style="margin: 0; display: inline-flex; align-items: center; gap: 6px;">
-                            <label style="margin: 0; font-weight: 600; font-size: 12px; color: #475569;">Router:</label>
+                            <label style="margin: 0; font-weight: 600; font-size: 12px;">Router:</label>
                             <select name="router" class="form-control input-sm" style="border-radius: 4px; min-width: 180px;">
                                 <option value="0">All Routers ({count($routers)})</option>
                                 {foreach $routers as $r}
