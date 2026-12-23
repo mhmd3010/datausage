@@ -17,7 +17,7 @@ if (defined('DATA_USAGE_PLUGIN_VERSION')) {
     return;
 }
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.5.2');
+define('DATA_USAGE_PLUGIN_VERSION', '1.5.3');
 define('DATA_USAGE_DB_VERSION', '1.0.6');
 define('DATA_USAGE_PLUGIN_DIR', __DIR__);
 
@@ -1217,11 +1217,11 @@ function data_usage_get_dev_script()
         . '                title: "Data Usage Plugin v' . $duVer . '",' . "\n"
         . '                html: \'<p>Developed by <b>Mahmud</b></p>\' +' . "\n"
         . '                      \'<a href="https://t.me/mhmd_3010" target="_blank" rel="noopener noreferrer" class="btn btn-info btn-sm"><i class="fa fa-send"></i> Telegram</a>\',' . "\n"
-        . '                showConfirmButton: true,' . "\n"
-        . '                confirmButtonText: "Close"' . "\n"
+        . '                showConfirmButton: false,' . "\n"
+        . '                allowOutsideClick: true' . "\n"
         . '            });' . "\n"
         . '        };' . "\n"
-        . '        document.querySelectorAll(".du-page-title").forEach(function(el) {' . "\n"
+        . '        document.querySelectorAll(".content-header h1, .du-page-title").forEach(function(el) {' . "\n"
         . '            el.style.cursor = "pointer";' . "\n"
         . '            el.title = "Developer Info";' . "\n"
         . '            el.addEventListener("click", triggerInfo);' . "\n"

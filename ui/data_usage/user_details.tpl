@@ -57,8 +57,7 @@
             </div>
         </div>
         <div class="box-body">
-            <div class="table-responsive">
-                <table id="datatable" class="table table-bordered table-striped table-hover du-table" width="100%">
+            <table id="datatable" class="table table-bordered table-striped table-hover du-table" width="100%">
                     <thead>
                         <tr>
                             <th>Session ID</th>
@@ -119,9 +118,8 @@
                                 <td colspan="12" class="text-center text-muted">No session history found for this user.</td>
                             </tr>
                         {/foreach}
-                    </tbody>
-                </table>
-            </div>
+                </tbody>
+            </table>
         </div>
     </div>
 
@@ -137,43 +135,37 @@
         <div class="modal-dialog modal-lg" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                    <span id="tm_status_badge" class="label label-success pull-right" style="margin-top:2px;">Live</span>
                     <h4 class="modal-title" id="trafficModalLabel">
                         Live Traffic &ndash; <span id="tm_username">{$username|escape}</span>
-                        <span id="tm_status_badge" class="label label-success">Live</span>
                     </h4>
                 </div>
                 <div class="modal-body">
                     <div id="tm_error_msg" class="alert alert-warning" style="display:none;"></div>
-                    <div class="form-inline" style="margin-bottom:8px;">
-                        <label for="tm_window_select">Window:</label>
-                        <select id="tm_window_select" class="form-control input-sm" onchange="setTrafficWindow(this.value)">
-                            <option value="30">30 pts</option>
-                            <option value="60">60 pts</option>
-                            <option value="120">120 pts</option>
-                            <option value="200" selected>200 pts</option>
-                        </select>
-                        <span class="pull-right du-num">
-                            <button type="button" id="tm_leg_dl" class="btn btn-xs btn-link" aria-pressed="true" onclick="duToggleSeries('dl')" style="color:inherit;text-decoration:none;padding:0 4px;"><span style="display:inline-block;width:10px;height:2px;background:#2563eb;vertical-align:middle;margin-right:4px;"></span>Download <strong id="tm_download_rate">0 bps</strong></button>
-                            <button type="button" id="tm_leg_ul" class="btn btn-xs btn-link" aria-pressed="true" onclick="duToggleSeries('ul')" style="color:inherit;text-decoration:none;padding:0 4px;"><span style="display:inline-block;width:10px;height:2px;background:#16a34a;vertical-align:middle;margin-right:4px;"></span>Upload <strong id="tm_upload_rate">0 bps</strong></button>
-                        </span>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+                        <div>
+                            <label for="tm_window_select" class="sr-only">Window</label>
+                            <select id="tm_window_select" class="form-control input-sm" onchange="setTrafficWindow(this.value)" style="width:auto;min-height:30px;height:30px;font-size:12px;">
+                                <option value="30">30 pts</option>
+                                <option value="60">60 pts</option>
+                                <option value="120">120 pts</option>
+                                <option value="200" selected>200 pts</option>
+                            </select>
+                        </div>
+                        <div class="du-num" style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;">
+                            <button type="button" id="tm_leg_dl" class="btn btn-xs btn-link" aria-pressed="true" onclick="duToggleSeries('dl')" style="color:inherit;text-decoration:none;padding:0;line-height:1.3;"><span style="display:inline-block;width:10px;height:2px;background:#2563eb;vertical-align:middle;margin-right:4px;"></span>Down <strong id="tm_download_rate">0 bps</strong></button>
+                            <button type="button" id="tm_leg_ul" class="btn btn-xs btn-link" aria-pressed="true" onclick="duToggleSeries('ul')" style="color:inherit;text-decoration:none;padding:0;line-height:1.3;"><span style="display:inline-block;width:10px;height:2px;background:#16a34a;vertical-align:middle;margin-right:4px;"></span>Up <strong id="tm_upload_rate">0 bps</strong></button>
+                        </div>
                     </div>
                     <div id="tm_svg_plot" style="position:relative;width:100%;height:190px;touch-action:none;"></div>
-                    <div class="row" style="margin-top:8px;">
-                        <div class="col-sm-6 col-xs-12">
-                            <small class="text-muted du-num" id="tm_download_stats">Download — Min: 0 bps | Avg: 0 bps | Max: 0 bps</small>
-                        </div>
-                        <div class="col-sm-6 col-xs-12 text-right">
-                            <small class="text-muted du-num" id="tm_upload_stats">Upload — Min: 0 bps | Avg: 0 bps | Max: 0 bps</small>
-                        </div>
+                    <div style="margin-top:10px;display:flex;flex-direction:column;gap:2px;">
+                        <small class="text-muted du-num"><span style="display:inline-block;width:8px;height:2px;background:#2563eb;vertical-align:middle;margin-right:4px;"></span><span id="tm_download_stats">Min: 0 bps | Avg: 0 bps | Max: 0 bps</span></small>
+                        <small class="text-muted du-num"><span style="display:inline-block;width:8px;height:2px;background:#16a34a;vertical-align:middle;margin-right:4px;"></span><span id="tm_upload_stats">Min: 0 bps | Avg: 0 bps | Max: 0 bps</span></small>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <div class="pull-left">
-                        <button type="button" id="tm_pause_btn" class="btn btn-sm btn-warning" onclick="toggleTrafficPause()">Pause</button>
-                        <button type="button" class="btn btn-sm btn-default" onclick="clearTrafficChart()">Clear</button>
-                    </div>
-                    <button type="button" id="tm_resume_btn" class="btn btn-sm btn-primary" onclick="restartTrafficPolling()">Restart Stream</button>
+                <div class="modal-footer du-tm-footer">
+                    <button type="button" class="btn btn-sm btn-default pull-left" onclick="clearTrafficChart()">Clear</button>
+                    <button type="button" id="tm_resume_btn" class="btn btn-sm btn-primary" onclick="restartTrafficPolling()">Restart</button>
                     <button type="button" class="btn btn-sm btn-default" data-dismiss="modal">Close</button>
                 </div>
             </div>
@@ -258,6 +250,7 @@ function init7dChart() {
 
 $(document).ready(function() {
     $('#datatable').DataTable({
+        dom: "<'row'<'col-sm-6'l><'col-sm-6'f>><'table-responsive'tr><'row'<'col-sm-5'i><'col-sm-7'p>>",
         pagingType: 'full_numbers',
         order: [[5, 'desc']]
     });
@@ -512,8 +505,8 @@ function pollTrafficChained() {
                 if (res.poll_ms) tmPollMs = parseInt(res.poll_ms, 10) || tmPollMs;
                 var downBps = parseFloat(res.download_bps) || 0;
                 var upBps = parseFloat(res.upload_bps) || 0;
-                $('#tm_download_rate').text(res.download_fmt || '0 bps');
-                $('#tm_upload_rate').text(res.upload_fmt || '0 bps');
+                $('#tm_download_rate').text(formatBpsJs(downBps));
+                $('#tm_upload_rate').text(formatBpsJs(upBps));
                 tmState.downloadHistory.push(downBps);
                 tmState.uploadHistory.push(upBps);
                 tmState.timeLabels.push(new Date().toLocaleTimeString([], { hour12: false }));

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.3 — 2026-12-23
+
+### Changed
+- Tightened the Live Traffic modal layout on mobile: compact single-row `Window` select (hidden label, `sr-only`), right-aligned stacked **Down / Up** legend with 2-decimal precision, stacked **Min / Avg / Max** rows (no vertical jumping), **Live** badge moved to the right of the header (removed `×`), and **Pause** removed so **Clear**, **Restart**, and **Close** share equal width on mobile.
+
+### Fixed
+- Fixed DataTables controls (`Show`, `Search`, `Showing`, and pagination) scrolling horizontally off-screen on mobile across Dashboard, User Details, Logs, and History by moving `.table-responsive` inside DataTables' `dom` option.
+
 ## 1.5.2 — 2026-12-23
 
 ### Changed

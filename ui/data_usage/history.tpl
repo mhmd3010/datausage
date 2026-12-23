@@ -75,24 +75,22 @@
                 </form>
             </div>
 
-            <div class="table-responsive">
-                <table id="datatable" class="table table-bordered table-striped table-hover du-table" width="100%">
-                    <thead>
-                        <tr>
-                            <th>Date</th>
-                            <th>Username</th>
-                            <th>Service</th>
-                            <th>Router</th>
-                            <th>MAC Address</th>
-                            <th>Upload</th>
-                            <th>Download</th>
-                            <th>Total</th>
-                            <th class="text-center">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
-            </div>
+            <table id="datatable" class="table table-bordered table-striped table-hover du-table" width="100%">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Username</th>
+                        <th>Service</th>
+                        <th>Router</th>
+                        <th>MAC Address</th>
+                        <th>Upload</th>
+                        <th>Download</th>
+                        <th>Total</th>
+                        <th class="text-center">Action</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
         </div>
     </div>
 </div>
@@ -104,6 +102,7 @@ var duHistoryAjaxUrl = '{$_url}plugin/data_usage_history&ajax=1&start_date={$sta
 {literal}
 $(document).ready(function() {
     $('#datatable').DataTable({
+        dom: "<'row'<'col-sm-6'l><'col-sm-6'f>><'table-responsive'tr><'row'<'col-sm-5'i><'col-sm-7'p>>",
         processing: true,
         serverSide: true,
         ajax: { url: duHistoryAjaxUrl, type: 'GET' },

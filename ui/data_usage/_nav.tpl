@@ -106,6 +106,14 @@
     width: 100%;
 }
 @media (max-width: 767px) {
+    .du-wrap .du-tm-footer {
+        display: flex;
+        gap: 6px;
+    }
+    .du-wrap .du-tm-footer > .btn {
+        flex: 1 1 0;
+        margin: 0;
+    }
     .du-wrap .box-header::before,
     .du-wrap .box-header::after {
         display: none;
@@ -138,11 +146,11 @@
     .du-wrap .du-filter-bar .du-filter-action {
         flex: 1 1 100%;
     }
-    .du-wrap .form-control,
-    .du-wrap select,
-    .du-wrap input[type="text"],
-    .du-wrap input[type="number"],
-    .du-wrap input[type="date"] {
+    .du-wrap .form-control:not(.input-sm),
+    .du-wrap select:not(.input-sm),
+    .du-wrap input[type="text"]:not(.input-sm),
+    .du-wrap input[type="number"]:not(.input-sm),
+    .du-wrap input[type="date"]:not(.input-sm) {
         font-size: 16px;
         min-height: 44px;
     }
