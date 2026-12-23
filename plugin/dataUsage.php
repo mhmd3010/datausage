@@ -17,7 +17,7 @@ if (defined('DATA_USAGE_PLUGIN_VERSION')) {
     return;
 }
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.4.0');
+define('DATA_USAGE_PLUGIN_VERSION', '1.5.0');
 define('DATA_USAGE_DB_VERSION', '1.0.6');
 define('DATA_USAGE_PLUGIN_DIR', __DIR__);
 
@@ -27,6 +27,7 @@ if (function_exists('register_menu')) {
 
     $data_usage_admin_routes = [
         'data_usage_history',
+        'data_usage_top_users',
         'data_usage_user',
         'data_usage_scripts',
         'data_usage_logs',
@@ -412,6 +413,105 @@ function data_usage_add_daily_delta($routerId, $username, $service, $mac, $delta
 }
 
 /**
+ * Unified session upsert + counter-reset-safe delta accounting + zombie cleanup.
+ * Returns [$session, $deltaIn, $deltaOut].
+ */
+function data_usage_upsert_session($routerId, $routerName, $sessionId, $username, $service, $ip, $mac, $uptime, $bytesIn, $bytesOut, $startTime = null, $matchByUserFallback = false, $closeReason = 'collision_reconnect')
+{
+    $now = date('Y-m-d H:i:s');
+    $today = date('Y-m-d');
+    $bytesIn = max(0, (float)$bytesIn);
+    $bytesOut = max(0, (float)$bytesOut);
+
+    $session = ORM::for_table('tbl_data_usage_sessions')
+        ->where('router_id', $routerId)
+        ->where('session_id', $sessionId)
+        ->where('status', 'active')
+        ->find_one();
+
+    if (!$session && $matchByUserFallback) {
+        $q = ORM::for_table('tbl_data_usage_sessions')
+            ->where('router_id', $routerId)
+            ->where('username', $username)
+            ->where('service', $service)
+            ->where('status', 'active');
+        if ($service === 'Hotspot' && !empty($mac) && $mac !== '-') {
+            $q->where('mac_address', $mac);
+        }
+        $session = $q->order_by_desc('last_seen')->find_one();
+    }
+
+    if ($session) {
+        $deltaIn = ($bytesIn >= (float)$session->last_bytes_in) ? ($bytesIn - (float)$session->last_bytes_in) : $bytesIn;
+        $deltaOut = ($bytesOut >= (float)$session->last_bytes_out) ? ($bytesOut - (float)$session->last_bytes_out) : $bytesOut;
+
+        if ($deltaIn > 0 || $deltaOut > 0) {
+            data_usage_add_daily_delta($routerId, $username, $service, $mac ?: $session->mac_address, $deltaIn, $deltaOut, $today);
+        }
+
+        $session->bytes_in = $bytesIn;
+        $session->bytes_out = $bytesOut;
+        $session->total_bytes = $bytesIn + $bytesOut;
+        $session->last_bytes_in = $bytesIn;
+        $session->last_bytes_out = $bytesOut;
+        $session->last_seen = $now;
+        $session->uptime = $uptime ?: $session->uptime;
+        $session->ip_address = $ip ?: $session->ip_address;
+        $session->mac_address = $mac ?: $session->mac_address;
+        $session->save();
+
+        return [$session, $deltaIn, $deltaOut];
+    }
+
+    $realStart = $startTime ?: (!empty($uptime)
+        ? date('Y-m-d H:i:s', time() - data_usage_uptime_to_seconds($uptime))
+        : $now);
+
+    // Close older active collision sessions for this user/service
+    $zombieQuery = ORM::for_table('tbl_data_usage_sessions')
+        ->where('router_id', $routerId)
+        ->where('username', $username)
+        ->where('service', $service)
+        ->where('status', 'active');
+    if ($service === 'Hotspot' && !empty($mac) && $mac !== '-') {
+        $zombieQuery->where('mac_address', $mac);
+    }
+    foreach ($zombieQuery->find_many() as $old) {
+        $old->status = 'closed';
+        $old->closed_time = $realStart ?: $now;
+        $old->close_reason = $closeReason;
+        $old->save();
+    }
+
+    $session = ORM::for_table('tbl_data_usage_sessions')->create();
+    $session->session_id = $sessionId;
+    $session->router_id = $routerId;
+    $session->router_name = $routerName;
+    $session->username = $username;
+    $session->service = $service;
+    $session->ip_address = $ip;
+    $session->mac_address = $mac;
+    $session->uptime = $uptime;
+    $session->status = 'active';
+    $session->bytes_in = $bytesIn;
+    $session->bytes_out = $bytesOut;
+    $session->total_bytes = $bytesIn + $bytesOut;
+    $session->last_bytes_in = $bytesIn;
+    $session->last_bytes_out = $bytesOut;
+    $session->start_time = $realStart;
+    $session->last_seen = $now;
+    $session->closed_time = null;
+    $session->close_reason = null;
+    $session->save();
+
+    if ($bytesIn > 0 || $bytesOut > 0) {
+        data_usage_add_daily_delta($routerId, $username, $service, $mac, $bytesIn, $bytesOut, $today);
+    }
+
+    return [$session, $bytesIn, $bytesOut];
+}
+
+/**
  * Helper to convert RouterOS uptime string (e.g. "1d04:20:15", "04:20:15", "5m20s") into total seconds.
  */
 function data_usage_uptime_to_seconds($uptime)
@@ -791,90 +891,11 @@ function data_usage_webhook()
             $rawSid = trim($item['session_id'] ?? $item['sid'] ?? '');
 
             $sId = data_usage_clean_session_id($rawSid, $iUser, $iMac);
-
-            $session = ORM::for_table('tbl_data_usage_sessions')
-                ->where('router_id', $routerId)
-                ->where('session_id', $sId)
-                ->where('status', 'active')
-                ->find_one();
-
-            if (!$session) {
-                $session = ORM::for_table('tbl_data_usage_sessions')
-                    ->where('router_id', $routerId)
-                    ->where('username', $iUser)
-                    ->where('service', $iSvc)
-                    ->where('status', 'active')
-                    ->order_by_desc('last_seen')
-                    ->find_one();
-            }
-
-            if ($session) {
-                $deltaIn = ($iTx >= $session->last_bytes_in) ? ($iTx - $session->last_bytes_in) : $iTx;
-                $deltaOut = ($iRx >= $session->last_bytes_out) ? ($iRx - $session->last_bytes_out) : $iRx;
-
-                if ($deltaIn > 0 || $deltaOut > 0) {
-                    data_usage_add_daily_delta($routerId, $iUser, $iSvc, $iMac ?: $session->mac_address, $deltaIn, $deltaOut, $today);
-                    $batchDeltaIn += $deltaIn;
-                    $batchDeltaOut += $deltaOut;
-                }
-
-                $session->bytes_in = $iTx;
-                $session->bytes_out = $iRx;
-                $session->total_bytes = $iTx + $iRx;
-                $session->last_bytes_in = $iTx;
-                $session->last_bytes_out = $iRx;
-                $session->last_seen = $now;
-                $session->uptime = $iUptime ?: $session->uptime;
-                $session->ip_address = $iIp ?: $session->ip_address;
-                $session->mac_address = $iMac ?: $session->mac_address;
-                $session->save();
-            } else {
-                // Close older active collision sessions
-                $zombies = ORM::for_table('tbl_data_usage_sessions')
-                    ->where('router_id', $routerId)
-                    ->where('username', $iUser)
-                    ->where('status', 'active')
-                    ->find_many();
-
-                foreach ($zombies as $z) {
-                    $z->status = 'closed';
-                    $z->closed_time = $now;
-                    $z->close_reason = 'collision_reconnect';
-                    $z->save();
-                }
-
-                $calcStartTime = !empty($iUptime)
-                    ? date('Y-m-d H:i:s', time() - data_usage_uptime_to_seconds($iUptime))
-                    : $now;
-
-                $session = ORM::for_table('tbl_data_usage_sessions')->create();
-                $session->session_id = $sId;
-                $session->router_id = $routerId;
-                $session->router_name = $routerName;
-                $session->username = $iUser;
-                $session->service = $iSvc;
-                $session->ip_address = $iIp;
-                $session->mac_address = $iMac;
-                $session->uptime = $iUptime;
-                $session->status = 'active';
-                $session->bytes_in = $iTx;
-                $session->bytes_out = $iRx;
-                $session->total_bytes = $iTx + $iRx;
-                $session->last_bytes_in = $iTx;
-                $session->last_bytes_out = $iRx;
-                $session->start_time = $calcStartTime;
-                $session->last_seen = $now;
-                $session->closed_time = null;
-                $session->close_reason = null;
-                $session->save();
-
-                if ($iTx > 0 || $iRx > 0) {
-                    data_usage_add_daily_delta($routerId, $iUser, $iSvc, $iMac, $iTx, $iRx, $today);
-                    $batchDeltaIn += $iTx;
-                    $batchDeltaOut += $iRx;
-                }
-            }
-
+            list(, $dIn, $dOut) = data_usage_upsert_session(
+                $routerId, $routerName, $sId, $iUser, $iSvc, $iIp, $iMac, $iUptime, $iTx, $iRx, null, true, 'collision_reconnect'
+            );
+            $batchDeltaIn += $dIn;
+            $batchDeltaOut += $dOut;
             $processedCount++;
         }
 
@@ -902,73 +923,10 @@ function data_usage_webhook()
     }
 
     if (!empty($username)) {
-        $sId = $sessionId ?: ($mac ?: $username);
-
-        // Only match currently active session with this exact normalized session_id
-        $session = ORM::for_table('tbl_data_usage_sessions')
-            ->where('router_id', $routerId)
-            ->where('session_id', $sId)
-            ->where('status', 'active')
-            ->find_one();
-
-        if ($session) {
-            $deltaIn = ($txBytes >= $session->last_bytes_in) ? ($txBytes - $session->last_bytes_in) : $txBytes;
-            $deltaOut = ($rxBytes >= $session->last_bytes_out) ? ($rxBytes - $session->last_bytes_out) : $rxBytes;
-
-            if ($deltaIn > 0 || $deltaOut > 0) {
-                data_usage_add_daily_delta($routerId, $username, $service, $mac ?: $session->mac_address, $deltaIn, $deltaOut, $today);
-            }
-
-            $session->bytes_in = $txBytes;
-            $session->bytes_out = $rxBytes;
-            $session->total_bytes = $txBytes + $rxBytes;
-            $session->last_bytes_in = $txBytes;
-            $session->last_bytes_out = $rxBytes;
-            $session->last_seen = $now;
-            $session->ip_address = $ip ?: $session->ip_address;
-            $session->mac_address = $mac ?: $session->mac_address;
-            $session->uptime = $uptime ?: $session->uptime;
-            $session->save();
-        } else {
-            // Close any older active session for this user
-            $zombies = ORM::for_table('tbl_data_usage_sessions')
-                ->where('router_id', $routerId)
-                ->where('username', $username)
-                ->where('status', 'active')
-                ->find_many();
-
-            foreach ($zombies as $z) {
-                $z->status = 'closed';
-                $z->closed_time = $now;
-                $z->close_reason = 'collision_reconnect';
-                $z->save();
-            }
-
-            $session = ORM::for_table('tbl_data_usage_sessions')->create();
-            $session->session_id = $sId;
-            $session->router_id = $routerId;
-            $session->router_name = $routerName;
-            $session->username = $username;
-            $session->service = $service;
-            $session->ip_address = $ip;
-            $session->mac_address = $mac;
-            $session->uptime = $uptime;
-            $session->status = 'active';
-            $session->bytes_in = $txBytes;
-            $session->bytes_out = $rxBytes;
-            $session->total_bytes = $txBytes + $rxBytes;
-            $session->last_bytes_in = $txBytes;
-            $session->last_bytes_out = $rxBytes;
-            $session->start_time = $now;
-            $session->last_seen = $now;
-            $session->closed_time = null;
-            $session->close_reason = null;
-            $session->save();
-
-            if ($txBytes > 0 || $rxBytes > 0) {
-                data_usage_add_daily_delta($routerId, $username, $service, $mac, $txBytes, $rxBytes, $today);
-            }
-        }
+        $sId = data_usage_clean_session_id($rawSid, $username, $mac);
+        data_usage_upsert_session(
+            $routerId, $routerName, $sId, $username, $service, $ip, $mac, $uptime, $txBytes, $rxBytes, $now, false, 'collision_reconnect'
+        );
 
         data_usage_log(
             'single-sync',
@@ -1059,8 +1017,8 @@ function data_usage_get_router_monitor_data($router)
 
         $info['online'] = true;
 
-        // Use the exact same live session query to get 100% consistent online count (PPPoE + Hotspot only)
-        $liveSessions = data_usage_get_direct_live_sessions($router);
+        // Reuse the open RouterOS client to avoid a second TCP/API handshake
+        $liveSessions = data_usage_get_direct_live_sessions($router, $client);
         $onlineCount = count($liveSessions);
         $info['live_sessions'] = $liveSessions;
 
@@ -1099,13 +1057,15 @@ function data_usage_get_router_monitor_data($router)
 /**
  * Helper: Fetch real-time live sessions directly from RouterOS API
  */
-function data_usage_get_direct_live_sessions($router)
+function data_usage_get_direct_live_sessions($router, $client = null)
 {
     $sessions = [];
     $now = date('Y-m-d H:i:s');
 
     try {
-        $client = data_usage_get_mikrotik_client($router, 6.0);
+        if (!$client) {
+            $client = data_usage_get_mikrotik_client($router, 6.0);
+        }
         if (!$client) {
             return [];
         }
@@ -1237,108 +1197,41 @@ function data_usage_get_direct_live_sessions($router)
 
 function data_usage_get_dev_script()
 {
-    $tgSvg = '<svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" style="vertical-align: -2px; margin-right: 4px;"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>';
-    $jsonSvg = json_encode($tgSvg);
     $duVer = htmlspecialchars(DATA_USAGE_PLUGIN_VERSION, ENT_QUOTES, 'UTF-8');
 
     return '<script>' . "\n"
         . '(function() {' . "\n"
-        . '    var tgSvg = ' . $jsonSvg . ';' . "\n"
         . '    function injectFooterBrand() {' . "\n"
         . '        var footer = document.querySelector(".main-footer, .theme-footer, footer");' . "\n"
-        . '        if (footer && !document.getElementById("du_footer_brand")) {' . "\n"
-        . '            var span = document.createElement("span");' . "\n"
-        . '            span.id = "du_footer_brand";' . "\n"
-        . '            span.innerHTML = \'<b>Data Usage</b> | <a href="https://t.me/mhmd_3010" target="_blank" rel="noopener noreferrer">Mahmud</a> | V ' . $duVer . '\';' . "\n"
-        . '            if (footer.classList.contains("main-footer")) {' . "\n"
-        . '                if (window.getComputedStyle(footer).position === "static") footer.style.position = "relative";' . "\n"
-        . '                span.style.cssText = "position:absolute; right:20px; top:50%; transform:translateY(-50%); z-index:2;";' . "\n"
-        . '                footer.appendChild(span);' . "\n"
-        . '            } else {' . "\n"
-        . '                span.style.cssText = "margin-left:auto;";' . "\n"
-        . '                footer.appendChild(span);' . "\n"
-        . '            }' . "\n"
-        . '        }' . "\n"
+        . '        if (!footer || document.getElementById("du_footer_brand")) return;' . "\n"
+        . '        var span = document.createElement("span");' . "\n"
+        . '        span.id = "du_footer_brand";' . "\n"
+        . '        span.className = "pull-right hidden-xs text-muted";' . "\n"
+        . '        span.innerHTML = \'<b>Data Usage</b> | <a href="https://t.me/mhmd_3010" target="_blank" rel="noopener noreferrer">Mahmud</a> | v' . $duVer . '\';' . "\n"
+        . '        footer.insertBefore(span, footer.firstChild);' . "\n"
         . '    }' . "\n"
-        . '    function initDevPopups() {' . "\n"
+        . '    function initDevInfoTrigger() {' . "\n"
         . '        if (typeof Swal === "undefined") return;' . "\n"
-        . '        if (!sessionStorage.getItem("dataUsageDevModalShown")) {' . "\n"
-        . '            sessionStorage.setItem("dataUsageDevModalShown", "true");' . "\n"
+        . '        var triggerInfo = function() {' . "\n"
         . '            Swal.fire({' . "\n"
-        . '                title: "Advance Data Usage",' . "\n"
-        . '                html: \'<div style="text-align:left; font-size:13px; color:#475569; margin-bottom:10px; background:#f8fafc; padding:12px 14px; border-radius:8px; border:1px solid #e2e8f0;">\' +' . "\n"
-        . '                      \'<p style="margin-bottom:6px; color:#0f172a; font-weight:700;"><i class="fa fa-check-circle text-success"></i> Key Features:</p>\' +' . "\n"
-        . '                      \'<ul style="padding-left:18px; margin-bottom:12px; line-height:1.5;">\' +' . "\n"
-        . '                      \'<li><b>Direct RouterOS API:</b> Real-time active user tracking without polling delay</li>\' +' . "\n"
-        . '                      \'<li><b>Hardware Accounting:</b> Strict on-up/on-down sync with interface timestamps</li>\' +' . "\n"
-        . '                      \'<li><b>Multi-Router Live Monitor:</b> Instant reachability & connected counts</li>\' +' . "\n"
-        . '                      \'</ul>\' +' . "\n"
-        . '                      \'<div style="text-align:center; padding-top:6px; border-top:1px dashed #cbd5e1;">\' +' . "\n"
-        . '                      \'<p style="font-size:11px; color:#64748b; margin-bottom:8px;">Developed by <b>Mahmud</b></p>\' +' . "\n"
-        . '                      \'<a href="https://t.me/mhmd_3010" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-info" style="border-radius:20px; padding:6px 18px; font-weight:600; display:inline-flex; align-items:center; justify-content:center; gap:6px; color:#fff;">\' +' . "\n"
-        . '                      tgSvg + \' Telegram\' +' . "\n"
-        . '                      \'</a>\' +' . "\n"
-        . '                      \'</div>\' +' . "\n"
-        . '                      \'</div>\',' . "\n"
-        . '                showConfirmButton: false,' . "\n"
-        . '                timer: 5000,' . "\n"
-        . '                timerProgressBar: true,' . "\n"
-        . '                allowOutsideClick: true,' . "\n"
-        . '                backdrop: "rgba(0,0,0,0.6)",' . "\n"
-        . '                didOpen: function(popup) {' . "\n"
-        . '                    popup.addEventListener("mouseenter", Swal.stopTimer);' . "\n"
-        . '                    popup.addEventListener("mouseleave", Swal.resumeTimer);' . "\n"
-        . '                }' . "\n"
-        . '            });' . "\n"
-        . '        }' . "\n"
-        . '        var triggerEgg = function() {' . "\n"
-        . '            Swal.fire({' . "\n"
-        . '                title: "Advance Data Usage",' . "\n"
-        . '                html: \'<div style="text-align:center; padding:10px;">\' +' . "\n"
-        . '                      \'<p style="font-size:14px; margin-bottom:16px;">Developed by <b>Mahmud</b></p>\' +' . "\n"
-        . '                      \'<a href="https://t.me/mhmd_3010" target="_blank" rel="noopener noreferrer" class="btn btn-info btn-sm" style="border-radius:20px; padding:6px 18px; display:inline-flex; align-items:center; justify-content:center; gap:6px; color:#fff;">\' +' . "\n"
-        . '                      tgSvg + \' Telegram\' +' . "\n"
-        . '                      \'</a>\' +' . "\n"
-        . '                      \'</div>\',' . "\n"
+        . '                title: "Data Usage Plugin v' . $duVer . '",' . "\n"
+        . '                html: \'<p>Developed by <b>Mahmud</b></p>\' +' . "\n"
+        . '                      \'<a href="https://t.me/mhmd_3010" target="_blank" rel="noopener noreferrer" class="btn btn-info btn-sm"><i class="fa fa-send"></i> Telegram</a>\',' . "\n"
         . '                showConfirmButton: true,' . "\n"
         . '                confirmButtonText: "Close"' . "\n"
         . '            });' . "\n"
         . '        };' . "\n"
-        . '        var titles = document.querySelectorAll(".data-usage-header-title, h3, .panel-heading span, .panel-heading strong");' . "\n"
-        . '        titles.forEach(function(el) {' . "\n"
-        . '            var txt = (el.innerText || "").toLowerCase();' . "\n"
-        . '            if (txt.indexOf("dashboard") !== -1 || txt.indexOf("data usage") !== -1 || txt.indexOf("history") !== -1 || txt.indexOf("router setup") !== -1 || txt.indexOf("logs") !== -1 || txt.indexOf("user") !== -1) {' . "\n"
-        . '                el.style.cursor = "pointer";' . "\n"
-        . '                el.title = "Developer Info";' . "\n"
-        . '                el.addEventListener("click", triggerEgg);' . "\n"
-        . '            }' . "\n"
+        . '        document.querySelectorAll(".du-page-title").forEach(function(el) {' . "\n"
+        . '            el.style.cursor = "pointer";' . "\n"
+        . '            el.title = "Developer Info";' . "\n"
+        . '            el.addEventListener("click", triggerInfo);' . "\n"
         . '        });' . "\n"
         . '    }' . "\n"
-        . '    function fixDataTablesLoader() {' . "\n"
-        . '        var clearLoader = function() {' . "\n"
-        . '            setTimeout(function() {' . "\n"
-        . '                if (typeof window.hideTableLoading === "function") window.hideTableLoading();' . "\n"
-        . '            }, 50);' . "\n"
-        . '        };' . "\n"
-        . '        document.addEventListener("click", function(e) {' . "\n"
-        . '            if (e.target && e.target.closest && e.target.closest(".dataTables_paginate a")) {' . "\n"
-        . '                clearLoader();' . "\n"
-        . '            }' . "\n"
-        . '        }, true);' . "\n"
-        . '        if (window.jQuery) {' . "\n"
-        . '            jQuery(document).on("draw.dt", clearLoader);' . "\n"
-        . '        }' . "\n"
-        . '    }' . "\n"
+        . '    function run() { injectFooterBrand(); initDevInfoTrigger(); }' . "\n"
         . '    if (document.readyState === "loading") {' . "\n"
-        . '        document.addEventListener("DOMContentLoaded", function() {' . "\n"
-        . '            injectFooterBrand();' . "\n"
-        . '            initDevPopups();' . "\n"
-        . '            fixDataTablesLoader();' . "\n"
-        . '        });' . "\n"
+        . '        document.addEventListener("DOMContentLoaded", run);' . "\n"
         . '    } else {' . "\n"
-        . '        injectFooterBrand();' . "\n"
-        . '        initDevPopups();' . "\n"
-        . '        fixDataTablesLoader();' . "\n"
+        . '        run();' . "\n"
         . '    }' . "\n"
         . '})();' . "\n"
         . '</script>' . "\n";
@@ -1464,6 +1357,7 @@ function data_usage_get_customer_summary(array $usernames)
         }
 
         $out['online'] = (bool) $activeSession;
+        $out['session_id'] = $activeSession ? (string) $activeSession->session_id : '';
         $out['username'] = $latestSession ? $latestSession->username : ($routerUser ? $routerUser->username : $usernames[0]);
         $out['router_id'] = $rId;
         $out['service'] = $latestSession ? $latestSession->service : ($routerUser ? $routerUser->service : '-');
@@ -1514,14 +1408,19 @@ function data_usage_hook_view_customer()
     ]);
 
     $ui->assign('duConn', [
-        'online'       => $s['online'],
-        'subTitle'     => $s['service'] . ($s['router_name'] !== '' ? ' - ' . $s['router_name'] : ''),
-        'ip'           => $s['ip'],
-        'mac'          => $s['mac'],
-        'uptime'       => $s['uptime'],
-        'sessTotalFmt' => data_usage_format_bytes($s['sess_total']),
-        'routerId'     => $s['router_id'],
-        'detailsUrl'   => getUrl('plugin/data_usage_user&username=' . urlencode($s['username']) . ($s['router_id'] > 0 ? '&router_id=' . $s['router_id'] : '')),
+        'online'        => $s['online'],
+        'subTitle'      => $s['service'] . ($s['router_name'] !== '' ? ' - ' . $s['router_name'] : ''),
+        'ip'            => $s['ip'],
+        'mac'           => $s['mac'],
+        'uptime'        => $s['uptime'],
+        'sessTotalFmt'  => data_usage_format_bytes($s['sess_total']),
+        'routerId'      => $s['router_id'],
+        'sessionId'     => $s['session_id'] ?? '',
+        'username'      => $s['username'],
+        'customerId'    => (int) ($cust['id'] ?? 0),
+        'csrfToken'     => data_usage_csrf_token(),
+        'disconnectUrl' => getUrl('plugin/data_usage_disconnect'),
+        'detailsUrl'    => getUrl('plugin/data_usage_user&username=' . urlencode($s['username']) . ($s['router_id'] > 0 ? '&router_id=' . $s['router_id'] : '')),
     ]);
     $ui->assign('duConnCfg', json_encode([
         'statusUrl'  => getUrl('plugin/data_usage_live_status'),
@@ -1682,11 +1581,10 @@ function data_usage_admin()
                 data_usage_sync_router_users($currentRouter->id);
             }
 
-            // 1. Fetch live sessions directly (already populated with fullnames in batch)
-            $liveSessions = $currentRouterInfo['live_sessions'] ?? [];
-            if ($routerIsOnline && empty($liveSessions)) {
-                $liveSessions = data_usage_get_direct_live_sessions($currentRouter);
-            }
+            // 1. Live sessions already fetched during monitor probe
+            $liveSessions = array_key_exists('live_sessions', $currentRouterInfo)
+                ? $currentRouterInfo['live_sessions']
+                : ($routerIsOnline ? data_usage_get_direct_live_sessions($currentRouter) : []);
 
             // 2. Counts only on initial load; DataTables loads rows via server-side AJAX (&ajax=1)
             $liveMap = [];
@@ -1726,7 +1624,7 @@ function data_usage_admin()
                     $uUrl = urlencode((string) $s['username']);
                     $rId = (int) $s['router_id'];
                     $fnHtml = !empty($s['fullname']) ? '<br><small class="text-muted">' . htmlspecialchars((string) $s['fullname'], ENT_QUOTES, 'UTF-8') . '</small>' : '';
-                    $colUser = '<a href="' . getUrl('plugin/data_usage_user&username=' . $uUrl . '&router_id=' . $rId) . '" style="font-weight: 600;">' . $uEsc . '</a>' . $fnHtml;
+                    $colUser = '<a href="' . getUrl('plugin/data_usage_user&username=' . $uUrl . '&router_id=' . $rId) . '"><strong>' . $uEsc . '</strong></a>' . $fnHtml;
 
                     $svc = (string) ($s['service'] ?: 'PPPoE');
                     $colSvc = $svc === 'PPPoE'
@@ -1736,13 +1634,13 @@ function data_usage_admin()
                     $ipEsc = htmlspecialchars((string) ($s['ip_address'] ?? '-'), ENT_QUOTES, 'UTF-8');
                     $macEsc = htmlspecialchars((string) ($s['mac_address'] ?? '-'), ENT_QUOTES, 'UTF-8');
                     if ($s['status'] === 'Online') {
-                        $colIpMac = '<span style="font-family: monospace; font-size: 11px;">' . $ipEsc . '</span>';
+                        $colIpMac = '<span class="du-mono">' . $ipEsc . '</span>';
                         if (!empty($s['mac_address']) && $s['mac_address'] !== '-') {
-                            $colIpMac .= '<br><span class="text-muted" style="font-family: monospace; font-size: 11px;">' . $macEsc . '</span>';
+                            $colIpMac .= '<br><small class="text-muted du-mono">' . $macEsc . '</small>';
                         }
                     } else {
                         $colIpMac = (!empty($s['mac_address']) && $s['mac_address'] !== '-')
-                            ? '<span class="text-muted" style="font-family: monospace; font-size: 11px;">' . $macEsc . '</span>'
+                            ? '<small class="text-muted du-mono">' . $macEsc . '</small>'
                             : '<span class="text-muted">-</span>';
                     }
 
@@ -1751,22 +1649,22 @@ function data_usage_admin()
                         : '<span class="label label-default">Offline</span>';
 
                     $colUptime = $s['status'] === 'Online'
-                        ? '<span class="text-primary" style="font-weight: 600;">' . htmlspecialchars((string) $s['uptime_fmt'], ENT_QUOTES, 'UTF-8') . '</span>'
+                        ? '<span class="text-primary du-num"><strong>' . htmlspecialchars((string) $s['uptime_fmt'], ENT_QUOTES, 'UTF-8') . '</strong></span>'
                         : '<span class="text-muted">-</span>';
 
                     $colLastSeen = $s['status'] === 'Online'
                         ? '<span class="label label-success">Now</span>'
-                        : '<small class="text-muted">' . htmlspecialchars((string) ($s['last_seen'] ?? '-'), ENT_QUOTES, 'UTF-8') . '</small>';
+                        : '<small class="text-muted du-num">' . htmlspecialchars((string) ($s['last_seen'] ?? '-'), ENT_QUOTES, 'UTF-8') . '</small>';
 
-                    $colIn = '<span class="text-info">' . htmlspecialchars((string) $s['bytes_in_fmt'], ENT_QUOTES, 'UTF-8') . '</span>';
-                    $colOut = '<span class="text-success">' . htmlspecialchars((string) $s['bytes_out_fmt'], ENT_QUOTES, 'UTF-8') . '</span>';
-                    $colTotal = '<strong>' . htmlspecialchars((string) $s['total_bytes_fmt'], ENT_QUOTES, 'UTF-8') . '</strong>';
+                    $colIn = '<span class="text-info du-num">' . htmlspecialchars((string) $s['bytes_in_fmt'], ENT_QUOTES, 'UTF-8') . '</span>';
+                    $colOut = '<span class="text-success du-num">' . htmlspecialchars((string) $s['bytes_out_fmt'], ENT_QUOTES, 'UTF-8') . '</span>';
+                    $colTotal = '<strong class="du-num">' . htmlspecialchars((string) $s['total_bytes_fmt'], ENT_QUOTES, 'UTF-8') . '</strong>';
 
                     $uJs = htmlspecialchars(json_encode((string) $s['username']), ENT_QUOTES, 'UTF-8');
                     $svcJs = htmlspecialchars(json_encode($svc), ENT_QUOTES, 'UTF-8');
                     $sidJs = htmlspecialchars(json_encode((string) ($s['session_id'] ?? '-')), ENT_QUOTES, 'UTF-8');
 
-                    $colAct = '<div style="text-align: center; white-space: nowrap;">'
+                    $colAct = '<div class="text-center text-nowrap">'
                         . '<button type="button" class="btn btn-xs btn-primary" onclick="refreshRow(' . $uJs . ', ' . $rId . ', ' . $svcJs . ', this)">Refresh</button> ';
                     if ($s['status'] === 'Online') {
                         $colAct .= '<button type="button" class="btn btn-xs btn-danger" onclick="disconnectUser(' . $sidJs . ', ' . $rId . ', ' . $uJs . ')">Disconnect</button> ';
@@ -2006,44 +1904,10 @@ function data_usage_history()
     $endDate = isset($_GET['end_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($_GET['end_date'])) ? trim($_GET['end_date']) : date('Y-m-d');
     $filterRouter = isset($_POST['router']) ? (int)$_POST['router'] : (isset($_GET['router']) ? (int)$_GET['router'] : 0);
     $filterService = isset($_POST['service']) ? trim($_POST['service']) : (isset($_GET['service']) ? trim($_GET['service']) : '');
-    $search = isset($_POST['search']) ? trim($_POST['search']) : (isset($_GET['search']) ? trim($_GET['search']) : '');
-    $page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
-    $perPage = 30;
+    $rawSearch = $_POST['search'] ?? $_GET['search'] ?? '';
+    $search = is_string($rawSearch) ? trim($rawSearch) : '';
 
     $routers = ORM::for_table('tbl_routers')->where('enabled', '1')->find_many();
-
-    // Query builder for aggregates
-    $query = ORM::for_table('tbl_data_usage_daily')
-        ->where_gte('usage_date', $startDate)
-        ->where_lte('usage_date', $endDate);
-
-    if ($filterRouter > 0) $query->where('router_id', $filterRouter);
-    if (!empty($filterService)) $query->where('service', $filterService);
-    if (!empty($search)) {
-        $query->where_raw('(username LIKE ? OR mac_address LIKE ?)', ["%$search%", "%$search%"]);
-    }
-
-    $allowedSort = [
-        'date'        => 'usage_date',
-        'username'    => 'username',
-        'service'     => 'service',
-        'router'      => 'router_id',
-        'upload'      => 'bytes_in',
-        'download'    => 'bytes_out',
-        'total'       => 'total_bytes'
-    ];
-    $rawOrder = $_POST['order'] ?? $_GET['order'] ?? 'date';
-    $rawOrderBy = $_POST['orderby'] ?? $_GET['orderby'] ?? 'desc';
-    $order = isset($allowedSort[$rawOrder]) ? $rawOrder : 'date';
-    $orderby = in_array(strtolower($rawOrderBy), ['asc', 'desc']) ? strtolower($rawOrderBy) : 'desc';
-
-    $dbSortCol = $allowedSort[$order];
-    if ($orderby === 'asc') {
-        $query->order_by_asc($dbSortCol);
-    } else {
-        $query->order_by_desc($dbSortCol);
-    }
-
     $routerMap = [];
     foreach ($routers as $r) {
         $routerMap[$r->id] = $r->name;
@@ -2115,17 +1979,17 @@ function data_usage_history()
                 ? '<span class="label label-primary">PPPoE</span>'
                 : '<span class="label label-warning">' . htmlspecialchars($svc, ENT_QUOTES, 'UTF-8') . '</span>';
             $rName = htmlspecialchars((string) ($routerMap[$h['router_id']] ?? ('Router #' . $h['router_id'])), ENT_QUOTES, 'UTF-8');
-            $macHtml = '<span style="font-family: monospace; font-size: 11px;">' . htmlspecialchars((string) $h['mac_address'], ENT_QUOTES, 'UTF-8') . '</span>';
+            $macHtml = '<span class="du-mono">' . htmlspecialchars((string) $h['mac_address'], ENT_QUOTES, 'UTF-8') . '</span>';
 
             $outData[] = [
-                htmlspecialchars((string) $h['usage_date'], ENT_QUOTES, 'UTF-8'),
-                '<a href="' . getUrl('plugin/data_usage_user&username=' . $uUrl) . '" style="font-weight: 600;">' . $uEsc . '</a>' . $fnHtml,
+                '<span class="du-num">' . htmlspecialchars((string) $h['usage_date'], ENT_QUOTES, 'UTF-8') . '</span>',
+                '<a href="' . getUrl('plugin/data_usage_user&username=' . $uUrl) . '"><strong>' . $uEsc . '</strong></a>' . $fnHtml,
                 $svcHtml,
                 $rName,
                 $macHtml,
-                '<span class="text-info">' . htmlspecialchars(data_usage_format_bytes($h['bytes_in']), ENT_QUOTES, 'UTF-8') . '</span>',
-                '<span class="text-success">' . htmlspecialchars(data_usage_format_bytes($h['bytes_out']), ENT_QUOTES, 'UTF-8') . '</span>',
-                '<strong>' . htmlspecialchars(data_usage_format_bytes($h['total_bytes']), ENT_QUOTES, 'UTF-8') . '</strong>',
+                '<span class="text-info du-num">' . htmlspecialchars(data_usage_format_bytes($h['bytes_in']), ENT_QUOTES, 'UTF-8') . '</span>',
+                '<span class="text-success du-num">' . htmlspecialchars(data_usage_format_bytes($h['bytes_out']), ENT_QUOTES, 'UTF-8') . '</span>',
+                '<strong class="du-num">' . htmlspecialchars(data_usage_format_bytes($h['total_bytes']), ENT_QUOTES, 'UTF-8') . '</strong>',
                 '<div class="text-center"><a href="' . getUrl('plugin/data_usage_user&username=' . $uUrl) . '" class="btn btn-xs btn-info">Details</a></div>',
             ];
         }
@@ -2168,18 +2032,126 @@ function data_usage_history()
     $ui->assign('filterRouter', $filterRouter);
     $ui->assign('filterService', $filterService);
     $ui->assign('search', $search);
-    $ui->assign('order', $order);
-    $ui->assign('orderby', $orderby);
-    $ui->assign('page', $page);
-    $ui->assign('totalPages', $totalPages);
-    $ui->assign('totalRecords', $totalRecords);
-    $ui->assign('history', $historyFormatted);
     $ui->assign('rangeTotalFmt', data_usage_format_bytes($rangeTotal));
     $ui->assign('rangeInFmt', data_usage_format_bytes($rangeIn));
     $ui->assign('rangeOutFmt', data_usage_format_bytes($rangeOut));
     $ui->assign('cronInfo', data_usage_get_cron_info());
+    $ui->assign('csrf_token', data_usage_csrf_token());
 
     data_usage_view('data_usage/history.tpl');
+}
+
+/**
+ * 2.1 Top Users Leaderboard
+ */
+function data_usage_top_users()
+{
+    global $ui;
+    data_usage_require_admin();
+    $admin = Admin::_info();
+    data_usage_init_db();
+
+    $ui->assign('_system_menu', 'plugin/data_usage_top_users');
+    $ui->assign('_admin', $admin);
+    $ui->assign('_title', 'Data Usage - Top Users');
+
+    $period = isset($_GET['period']) ? trim((string) $_GET['period']) : 'month';
+    $allowedPeriods = ['today', '7d', 'month', '30d'];
+    if (!in_array($period, $allowedPeriods, true)) {
+        $period = 'month';
+    }
+    $today = date('Y-m-d');
+    if ($period === 'today') {
+        $startDate = $today;
+        $periodLabel = 'Today';
+    } elseif ($period === '7d') {
+        $startDate = date('Y-m-d', strtotime('-6 days'));
+        $periodLabel = 'Last 7 Days';
+    } elseif ($period === '30d') {
+        $startDate = date('Y-m-d', strtotime('-29 days'));
+        $periodLabel = 'Last 30 Days';
+    } else {
+        $startDate = date('Y-m-01');
+        $periodLabel = date('F Y');
+    }
+
+    $filterRouter = isset($_GET['router']) ? (int) $_GET['router'] : 0;
+    $filterService = isset($_GET['service']) ? trim((string) $_GET['service']) : '';
+    if (!in_array($filterService, ['', 'PPPoE', 'Hotspot'], true)) {
+        $filterService = '';
+    }
+
+    $routers = ORM::for_table('tbl_routers')->where('enabled', '1')->find_many();
+    $routerMap = [];
+    foreach ($routers as $r) {
+        $routerMap[$r->id] = $r->name;
+    }
+
+    $where = ['usage_date >= ?', 'usage_date <= ?'];
+    $params = [$startDate, $today];
+    if ($filterRouter > 0) {
+        $where[] = 'router_id = ?';
+        $params[] = $filterRouter;
+    }
+    if ($filterService !== '') {
+        $where[] = 'service = ?';
+        $params[] = $filterService;
+    }
+    $whereSql = implode(' AND ', $where);
+
+    $db = ORM::get_db();
+    $stmt = $db->prepare(
+        "SELECT username, service, router_id,
+                SUM(bytes_in) AS total_in,
+                SUM(bytes_out) AS total_out,
+                SUM(total_bytes) AS total_all
+         FROM tbl_data_usage_daily
+         WHERE {$whereSql}
+         GROUP BY username, service, router_id
+         ORDER BY total_all DESC
+         LIMIT 50"
+    );
+    $stmt->execute($params);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    $custMap = data_usage_batch_customers(array_column($rows, 'username'));
+    $topUsers = [];
+    $sumIn = 0.0;
+    $sumOut = 0.0;
+    $rank = 1;
+    foreach ($rows as $row) {
+        $uName = (string) $row['username'];
+        $bIn = (float) ($row['total_in'] ?? 0);
+        $bOut = (float) ($row['total_out'] ?? 0);
+        $bAll = (float) ($row['total_all'] ?? ($bIn + $bOut));
+        $sumIn += $bIn;
+        $sumOut += $bOut;
+        $rId = (int) $row['router_id'];
+        $topUsers[] = [
+            'rank'         => $rank++,
+            'username'     => $uName,
+            'fullname'     => $custMap[strtolower($uName)] ?? '',
+            'service'      => (string) ($row['service'] ?: 'PPPoE'),
+            'router_id'    => $rId,
+            'router_name'  => $routerMap[$rId] ?? ('Router #' . $rId),
+            'upload_fmt'   => data_usage_format_bytes($bIn),
+            'download_fmt' => data_usage_format_bytes($bOut),
+            'total_fmt'    => data_usage_format_bytes($bAll),
+        ];
+    }
+
+    $ui->assign('routers', $routers);
+    $ui->assign('period', $period);
+    $ui->assign('periodLabel', $periodLabel);
+    $ui->assign('filterRouter', $filterRouter);
+    $ui->assign('filterService', $filterService);
+    $ui->assign('topUsers', $topUsers);
+    $ui->assign('topLeader', $topUsers[0] ?? null);
+    $ui->assign('sumInFmt', data_usage_format_bytes($sumIn));
+    $ui->assign('sumOutFmt', data_usage_format_bytes($sumOut));
+    $ui->assign('csrf_token', data_usage_csrf_token());
+
+    data_usage_view('data_usage/top_users.tpl');
 }
 
 /**
@@ -2277,6 +2249,26 @@ function data_usage_user()
         $dailyFormatted[] = $dItem;
     }
 
+    // Last 30 days series for bar chart (oldest -> newest, zero extra DB queries)
+    $dailyByDate = [];
+    foreach ($dailyFormatted as $df) {
+        $dt = $df['usage_date'];
+        if (!isset($dailyByDate[$dt])) {
+            $dailyByDate[$dt] = ['in' => 0.0, 'out' => 0.0];
+        }
+        $dailyByDate[$dt]['in'] += (float) $df['bytes_in'];
+        $dailyByDate[$dt]['out'] += (float) $df['bytes_out'];
+    }
+    $chart7Labels = [];
+    $chart7Down = [];
+    $chart7Up = [];
+    for ($i = 29; $i >= 0; $i--) {
+        $dKey = date('Y-m-d', strtotime("-{$i} days"));
+        $chart7Labels[] = date('d M', strtotime($dKey));
+        $chart7Up[] = round(($dailyByDate[$dKey]['in'] ?? 0) / 1048576, 2);
+        $chart7Down[] = round(($dailyByDate[$dKey]['out'] ?? 0) / 1048576, 2);
+    }
+
     // Find default router and service for this user
     $latestQuery = ORM::for_table('tbl_data_usage_sessions')->where('username', $username);
     if ($routerId > 0) {
@@ -2330,6 +2322,11 @@ function data_usage_user()
     $ui->assign('orderby', $orderby);
     $ui->assign('sessions', $sessionsFormatted);
     $ui->assign('dailySummary', $dailyFormatted);
+    $ui->assign('chart7Json', json_encode([
+        'labels'   => $chart7Labels,
+        'download' => $chart7Down,
+        'upload'   => $chart7Up,
+    ]));
     $ui->assign('allTimeBytesFmt', data_usage_format_bytes($allTimeBytes));
     $ui->assign('monthlyBytesFmt', $monthlyBytesFmt);
     $ui->assign('currentMonthName', date('F'));
@@ -2353,6 +2350,7 @@ function data_usage_scripts()
 {
     global $ui;
     data_usage_require_admin();
+    data_usage_init_db();
     $admin = Admin::_info();
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_traffic_settings'])) {
@@ -2562,9 +2560,18 @@ function data_usage_manage_profile_scripts()
         } catch (Exception $eH) {}
     }
 
-    $msg = ($action === 'install') 
+    $msg = ($action === 'install')
         ? 'Successfully installed scripts on ' . $updatedCount . ' profile(s).'
         : 'Successfully removed scripts from ' . $updatedCount . ' profile(s).';
+
+    data_usage_log(
+        'profile-scripts',
+        ($action === 'install' ? 'Installed' : 'Removed') . " scripts on {$updatedCount} profile(s) (PPP: " . implode(', ', $selectedPpp) . "; Hotspot: " . implode(', ', $selectedHs) . ")",
+        'info',
+        $routerId,
+        '',
+        $router->name
+    );
 
     r2(getUrl('plugin/data_usage_scripts&router_id=' . $routerId), 's', $msg);
 }
@@ -2633,23 +2640,23 @@ function data_usage_logs()
  */
 function data_usage_clear_logs()
 {
-    data_usage_require_admin();
-    $csrf_token = $_POST['csrf_token'] ?? $_GET['csrf_token'] ?? '';
-    if (!data_usage_csrf_check($csrf_token)) {
+    $admin = data_usage_require_admin();
+    $adminName = (string) ($admin['username'] ?? 'admin');
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !data_usage_csrf_check($_POST['csrf_token'] ?? '')) {
         r2(getUrl('plugin/data_usage_logs'), 'e', 'Security token expired. Please try again.');
     }
 
-    $keepDays = isset($_POST['keep_days']) ? (int)$_POST['keep_days'] : (isset($_GET['keep_days']) ? (int)$_GET['keep_days'] : 0);
+    $keepDays = isset($_POST['keep_days']) ? (int)$_POST['keep_days'] : 0;
 
     if ($keepDays > 0) {
         ORM::raw_execute("DELETE FROM tbl_data_usage_logs WHERE log_time < DATE_SUB(NOW(), INTERVAL " . (int)$keepDays . " DAY)");
         $stmt = ORM::get_last_statement();
         $deleted = $stmt ? $stmt->rowCount() : 0;
-        data_usage_log('system', "Cleaned logs older than $keepDays days ($deleted removed) by " . Admin::_info()->username, 'info');
+        data_usage_log('system', "Cleaned logs older than $keepDays days ($deleted removed) by " . $adminName, 'info');
         r2(getUrl('plugin/data_usage_logs'), 's', "Logs older than $keepDays days have been deleted ($deleted removed).");
     } else {
         ORM::raw_execute("TRUNCATE TABLE tbl_data_usage_logs");
-        data_usage_log('system', 'All logs cleared by administrator ' . Admin::_info()->username, 'info');
+        data_usage_log('system', 'All logs cleared by administrator ' . $adminName, 'info');
         r2(getUrl('plugin/data_usage_logs'), 's', 'All event logs have been cleared.');
     }
 }
@@ -2732,69 +2739,10 @@ function data_usage_query_live_user_status($router, $username, $service = 'all')
                         }
                     } catch (Exception $eIf) {}
 
-                    $session = ORM::for_table('tbl_data_usage_sessions')
-                        ->where('router_id', $router->id)
-                        ->where('session_id', $sId)
-                        ->where('status', 'active')
-                        ->find_one();
-
-                    if ($session) {
-                        $deltaIn = max(0, $rawRx - $session->last_bytes_in);
-                        $deltaOut = max(0, $rawTx - $session->last_bytes_out);
-                        if ($deltaIn > 0 || $deltaOut > 0) {
-                            data_usage_add_daily_delta($router->id, $username, 'PPPoE', $callerId ?: $session->mac_address, $deltaIn, $deltaOut, $today);
-                        }
-
-                        $session->bytes_in = $rawRx;
-                        $session->bytes_out = $rawTx;
-                        $session->total_bytes = $rawRx + $rawTx;
-                        $session->last_bytes_in = $rawRx;
-                        $session->last_bytes_out = $rawTx;
-                        $session->last_seen = $now;
-                        $session->uptime = $uptime ?: $session->uptime;
-                        $session->ip_address = $ip ?: $session->ip_address;
-                        $session->mac_address = $callerId ?: $session->mac_address;
-                        $session->save();
-                    } else {
-                        $realStartTime = data_usage_parse_routeros_datetime($linkUp, $uptime);
-
-                        // Close older active PPPoE sessions for this user on this router to avoid duplicates
-                        $oldSessions = ORM::for_table('tbl_data_usage_sessions')
-                            ->where('router_id', $router->id)
-                            ->where('username', $username)
-                            ->where('service', 'PPPoE')
-                            ->where('status', 'active')
-                            ->find_many();
-                        foreach ($oldSessions as $old) {
-                            $old->status = 'closed';
-                            $old->closed_time = $realStartTime ?: $now;
-                            $old->close_reason = 'new_session_detected';
-                            $old->save();
-                        }
-
-                        $session = ORM::for_table('tbl_data_usage_sessions')->create();
-                        $session->session_id = $sId;
-                        $session->router_id = $router->id;
-                        $session->router_name = $router->name;
-                        $session->username = $username;
-                        $session->service = 'PPPoE';
-                        $session->ip_address = $ip;
-                        $session->mac_address = $callerId;
-                        $session->uptime = $uptime;
-                        $session->status = 'active';
-                        $session->bytes_in = $rawRx;
-                        $session->bytes_out = $rawTx;
-                        $session->total_bytes = $rawRx + $rawTx;
-                        $session->last_bytes_in = $rawRx;
-                        $session->last_bytes_out = $rawTx;
-                        $session->start_time = $realStartTime;
-                        $session->last_seen = $now;
-                        $session->save();
-
-                        if ($rawRx > 0 || $rawTx > 0) {
-                            data_usage_add_daily_delta($router->id, $username, 'PPPoE', $callerId, $rawRx, $rawTx, $today);
-                        }
-                    }
+                    $realStartTime = data_usage_parse_routeros_datetime($linkUp, $uptime);
+                    list($session) = data_usage_upsert_session(
+                        $router->id, $router->name, $sId, $username, 'PPPoE', $ip, $callerId, $uptime, $rawRx, $rawTx, $realStartTime, false, 'new_session_detected'
+                    );
 
                     $pppoeResult = [
                         'status'     => 'success',
@@ -2873,77 +2821,11 @@ function data_usage_query_live_user_status($router, $username, $service = 'all')
                     $rawRx    = (float)$activeHs->getProperty('bytes-in');
                     $rawTx  = (float)$activeHs->getProperty('bytes-out');
 
-                    $sessionQuery = ORM::for_table('tbl_data_usage_sessions')
-                        ->where('router_id', $router->id)
-                        ->where('username', $username)
-                        ->where('service', 'Hotspot')
-                        ->where('status', 'active');
-                    if (!empty($mac) && $mac !== '-') {
-                        $sessionQuery->where('mac_address', $mac);
-                    }
-                    $session = $sessionQuery->find_one();
-
-                    if ($session) {
-                        $deltaIn = max(0, $rawRx - $session->last_bytes_in);
-                        $deltaOut = max(0, $rawTx - $session->last_bytes_out);
-                        if ($deltaIn > 0 || $deltaOut > 0) {
-                            data_usage_add_daily_delta($router->id, $username, 'Hotspot', $mac ?: $session->mac_address, $deltaIn, $deltaOut, $today);
-                        }
-
-                        $session->bytes_in = $rawRx;
-                        $session->bytes_out = $rawTx;
-                        $session->total_bytes = $rawRx + $rawTx;
-                        $session->last_bytes_in = $rawRx;
-                        $session->last_bytes_out = $rawTx;
-                        $session->last_seen = $now;
-                        $session->uptime = $uptime ?: $session->uptime;
-                        $session->ip_address = $ip ?: $session->ip_address;
-                        $session->mac_address = $mac ?: $session->mac_address;
-                        $session->save();
-                    } else {
-                        $calcStartTime = date('Y-m-d H:i:s', time() - data_usage_uptime_to_seconds($uptime));
-                        $sessionId = data_usage_generate_hotspot_session_id($username, $mac, strtotime($calcStartTime));
-
-                        // Close older active Hotspot sessions for this user on this router to avoid duplicates
-                        $oldSessions = ORM::for_table('tbl_data_usage_sessions')
-                            ->where('router_id', $router->id)
-                            ->where('username', $username)
-                            ->where('service', 'Hotspot')
-                            ->where('status', 'active');
-                        if (!empty($mac) && $mac !== '-') {
-                            $oldSessions->where('mac_address', $mac);
-                        }
-                        $oldSessionsList = $oldSessions->find_many();
-                        foreach ($oldSessionsList as $old) {
-                            $old->status = 'closed';
-                            $old->closed_time = $calcStartTime ?: $now;
-                            $old->close_reason = 'new_session_detected';
-                            $old->save();
-                        }
-
-                        $session = ORM::for_table('tbl_data_usage_sessions')->create();
-                        $session->session_id = $sessionId;
-                        $session->router_id = $router->id;
-                        $session->router_name = $router->name;
-                        $session->username = $username;
-                        $session->service = 'Hotspot';
-                        $session->ip_address = $ip;
-                        $session->mac_address = $mac;
-                        $session->uptime = $uptime;
-                        $session->status = 'active';
-                        $session->bytes_in = $rawRx;
-                        $session->bytes_out = $rawTx;
-                        $session->total_bytes = $rawRx + $rawTx;
-                        $session->last_bytes_in = $rawRx;
-                        $session->last_bytes_out = $rawTx;
-                        $session->start_time = $calcStartTime;
-                        $session->last_seen = $now;
-                        $session->save();
-
-                        if ($rawRx > 0 || $rawTx > 0) {
-                            data_usage_add_daily_delta($router->id, $username, 'Hotspot', $mac, $rawRx, $rawTx, $today);
-                        }
-                    }
+                    $calcStartTime = date('Y-m-d H:i:s', time() - data_usage_uptime_to_seconds($uptime));
+                    $sessionId = data_usage_generate_hotspot_session_id($username, $mac, strtotime($calcStartTime));
+                    list($session) = data_usage_upsert_session(
+                        $router->id, $router->name, $sessionId, $username, 'Hotspot', $ip, $mac, $uptime, $rawRx, $rawTx, $calcStartTime, true, 'new_session_detected'
+                    );
 
                     $hotspotResult = [
                         'status'     => 'success',
@@ -3417,56 +3299,10 @@ function data_usage_sync()
                         $sId      = $pppMap[$uName]['session_id'] ?? data_usage_clean_session_id($callerId, $uName, $callerId);
 
                         $activePppSids[] = $sId;
-
-                        $session = ORM::for_table('tbl_data_usage_sessions')
-                            ->where('router_id', $router->id)
-                            ->where('session_id', $sId)
-                            ->where('status', 'active')
-                            ->find_one();
-
-                        if ($session) {
-                            $deltaIn = max(0, $rawRx - $session->last_bytes_in);
-                            $deltaOut = max(0, $rawTx - $session->last_bytes_out);
-                            if ($deltaIn > 0 || $deltaOut > 0) {
-                                data_usage_add_daily_delta($router->id, $uName, 'PPPoE', $callerId ?: $session->mac_address, $deltaIn, $deltaOut, $today);
-                            }
-
-                            $session->bytes_in = $rawRx;
-                            $session->bytes_out = $rawTx;
-                            $session->total_bytes = $rawRx + $rawTx;
-                            $session->last_bytes_in = $rawRx;
-                            $session->last_bytes_out = $rawTx;
-                            $session->last_seen = $now;
-                            $session->uptime = $uptime ?: $session->uptime;
-                            $session->ip_address = $addr ?: $session->ip_address;
-                            $session->mac_address = $callerId ?: $session->mac_address;
-                            $session->save();
-                        } else {
-                            $realStartTime = data_usage_parse_routeros_datetime($linkUp, $uptime);
-
-                            $session = ORM::for_table('tbl_data_usage_sessions')->create();
-                            $session->session_id = $sId;
-                            $session->router_id = $router->id;
-                            $session->router_name = $router->name;
-                            $session->username = $uName;
-                            $session->service = 'PPPoE';
-                            $session->ip_address = $addr;
-                            $session->mac_address = $callerId;
-                            $session->uptime = $uptime;
-                            $session->status = 'active';
-                            $session->bytes_in = $rawRx;
-                            $session->bytes_out = $rawTx;
-                            $session->total_bytes = $rawRx + $rawTx;
-                            $session->last_bytes_in = $rawRx;
-                            $session->last_bytes_out = $rawTx;
-                            $session->start_time = $realStartTime;
-                            $session->last_seen = $now;
-                            $session->save();
-
-                            if ($rawRx > 0 || $rawTx > 0) {
-                                data_usage_add_daily_delta($router->id, $uName, 'PPPoE', $callerId, $rawRx, $rawTx, $today);
-                            }
-                        }
+                        $realStartTime = data_usage_parse_routeros_datetime($linkUp, $uptime);
+                        data_usage_upsert_session(
+                            $router->id, $router->name, $sId, $uName, 'PPPoE', $addr, $callerId, $uptime, $rawRx, $rawTx, $realStartTime, false, 'collision_reconnect'
+                        );
                         $totalSynced++;
                     }
                 }
@@ -3490,60 +3326,11 @@ function data_usage_sync()
                             $activeHsKeys[] = $uName . '_' . $mac;
                         }
 
-                        $sessionQuery = ORM::for_table('tbl_data_usage_sessions')
-                            ->where('router_id', $router->id)
-                            ->where('username', $uName)
-                            ->where('service', 'Hotspot')
-                            ->where('status', 'active');
-                        if (!empty($mac) && $mac !== '-') {
-                            $sessionQuery->where('mac_address', $mac);
-                        }
-                        $session = $sessionQuery->find_one();
-
-                        if ($session) {
-                            $deltaIn = max(0, $tx - $session->last_bytes_in);
-                            $deltaOut = max(0, $rx - $session->last_bytes_out);
-                            if ($deltaIn > 0 || $deltaOut > 0) {
-                                data_usage_add_daily_delta($router->id, $uName, 'Hotspot', $mac ?: $session->mac_address, $deltaIn, $deltaOut, $today);
-                            }
-
-                            $session->bytes_in = $tx;
-                            $session->bytes_out = $rx;
-                            $session->total_bytes = $tx + $rx;
-                            $session->last_bytes_in = $tx;
-                            $session->last_bytes_out = $rx;
-                            $session->last_seen = $now;
-                            $session->uptime = $uptime ?: $session->uptime;
-                            $session->ip_address = $ip ?: $session->ip_address;
-                            $session->mac_address = $mac ?: $session->mac_address;
-                            $session->save();
-                        } else {
-                            $calcStartTime = date('Y-m-d H:i:s', time() - data_usage_uptime_to_seconds($uptime));
-                            $newSid = data_usage_generate_hotspot_session_id($uName, $mac, strtotime($calcStartTime));
-
-                            $session = ORM::for_table('tbl_data_usage_sessions')->create();
-                            $session->session_id = $newSid;
-                            $session->router_id = $router->id;
-                            $session->router_name = $router->name;
-                            $session->username = $uName;
-                            $session->service = 'Hotspot';
-                            $session->ip_address = $ip;
-                            $session->mac_address = $mac;
-                            $session->uptime = $uptime;
-                            $session->status = 'active';
-                            $session->bytes_in = $tx;
-                            $session->bytes_out = $rx;
-                            $session->total_bytes = $tx + $rx;
-                            $session->last_bytes_in = $tx;
-                            $session->last_bytes_out = $rx;
-                            $session->start_time = $calcStartTime;
-                            $session->last_seen = $now;
-                            $session->save();
-
-                            if ($tx > 0 || $rx > 0) {
-                                data_usage_add_daily_delta($router->id, $uName, 'Hotspot', $mac, $tx, $rx, $today);
-                            }
-                        }
+                        $calcStartTime = date('Y-m-d H:i:s', time() - data_usage_uptime_to_seconds($uptime));
+                        $newSid = data_usage_generate_hotspot_session_id($uName, $mac, strtotime($calcStartTime));
+                        data_usage_upsert_session(
+                            $router->id, $router->name, $newSid, $uName, 'Hotspot', $ip, $mac, $uptime, $tx, $rx, $calcStartTime, true, 'collision_reconnect'
+                        );
                         $totalSynced++;
                     }
                 }
@@ -3689,8 +3476,11 @@ function data_usage_disconnect()
     $routerId = isset($_POST['router_id']) ? (int)$_POST['router_id'] : 0;
     $username = isset($_POST['username']) ? trim($_POST['username']) : '';
     $redirectTo = isset($_POST['redirect_to']) ? trim($_POST['redirect_to']) : '';
+    $customerId = isset($_POST['customer_id']) ? (int)$_POST['customer_id'] : 0;
 
-    if ($redirectTo === 'user' && !empty($username)) {
+    if ($redirectTo === 'customer_view' && $customerId > 0) {
+        $redirectUrl = getUrl('customers/view/' . $customerId);
+    } elseif ($redirectTo === 'user' && !empty($username)) {
         $redirectUrl = getUrl('plugin/data_usage_user&username=' . urlencode($username));
     } elseif ($routerId > 0) {
         $redirectUrl = getUrl('plugin/data_usage_admin&router=' . $routerId);
@@ -3724,30 +3514,15 @@ function data_usage_disconnect()
                     }
 
                     if (!empty($username)) {
-                        // PPPoE disconnect
+                        // Reuse PHPNuxBill core Mikrotik kick helpers
                         try {
-                            $req = new RouterOS\Request('/ppp/active/print');
-                            $req->setQuery(RouterOS\Query::where('name', $username));
-                            $actives = $client->sendSync($req);
-                            foreach ($actives as $act) {
-                                $del = new RouterOS\Request('/ppp/active/remove');
-                                $del->setArgument('numbers', $act->getProperty('.id'));
-                                $client->sendSync($del);
-                                $disconnected = true;
-                            }
+                            Mikrotik::removePpoeActive($client, $username);
+                            $disconnected = true;
                         } catch (Exception $ePpp) {}
 
-                        // Hotspot disconnect
                         try {
-                            $req = new RouterOS\Request('/ip/hotspot/active/print');
-                            $req->setQuery(RouterOS\Query::where('user', $username));
-                            $actives = $client->sendSync($req);
-                            foreach ($actives as $act) {
-                                $del = new RouterOS\Request('/ip/hotspot/active/remove');
-                                $del->setArgument('numbers', $act->getProperty('.id'));
-                                $client->sendSync($del);
-                                $disconnected = true;
-                            }
+                            Mikrotik::removeHotspotActiveUser($client, $username);
+                            $disconnected = true;
                         } catch (Exception $eHs) {}
                     }
                 }
@@ -3844,7 +3619,7 @@ function data_usage_generate_poller_source($routerId)
 function data_usage_install_poller_to_router($router)
 {
     try {
-        $client = Mikrotik::getClient($router->ip_address, $router->username, $router->password);
+        $client = data_usage_get_mikrotik_client($router, 7.0);
         if (!$client) {
             return [false, 'Failed to connect to router API (' . $router->name . ')'];
         }
@@ -3898,6 +3673,7 @@ function data_usage_install_poller_to_router($router)
             $client->sendSync($runReq);
         } catch (Exception $eRun) {}
 
+        data_usage_log('poller-install', 'Live poller script and scheduler installed on router', 'success', $router->id, '', $router->name);
         return [true, 'Installed & activated successfully on ' . $router->name];
     } catch (Exception $e) {
         return [false, $router->name . ': ' . $e->getMessage()];
@@ -3907,12 +3683,11 @@ function data_usage_install_poller_to_router($router)
 function data_usage_install_poller()
 {
     data_usage_require_admin();
-    $csrf_token = $_POST['csrf_token'] ?? $_GET['csrf_token'] ?? '';
-    if (!data_usage_csrf_check($csrf_token)) {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !data_usage_csrf_check($_POST['csrf_token'] ?? '')) {
         r2(getUrl('plugin/data_usage_scripts'), 'e', 'Security token expired. Please try again.');
     }
 
-    $routerId = isset($_POST['router_id']) ? (int)$_POST['router_id'] : (isset($_GET['router_id']) ? (int)$_GET['router_id'] : 0);
+    $routerId = isset($_POST['router_id']) ? (int)$_POST['router_id'] : 0;
 
     $routers = [];
     if ($routerId > 0) {
@@ -3953,9 +3728,6 @@ function data_usage_remove_poller_from_router($router)
     try {
         $client = data_usage_get_mikrotik_client($router, 7.0);
         if (!$client) {
-            $client = Mikrotik::getClient($router->ip_address, $router->username, $router->password);
-        }
-        if (!$client) {
             return [false, 'Failed to connect to router API (' . $router->name . ')'];
         }
 
@@ -3985,7 +3757,7 @@ function data_usage_remove_poller_from_router($router)
             }
         } catch (Exception $eCleanScript) {}
 
-        data_usage_log($router->name, 'Live poller script and scheduler removed from router', 'info');
+        data_usage_log('poller-remove', 'Live poller script and scheduler removed from router', 'info', $router->id, '', $router->name);
         return [true, 'Removed successfully from ' . $router->name];
     } catch (Exception $e) {
         return [false, $router->name . ': ' . $e->getMessage()];
@@ -3995,12 +3767,11 @@ function data_usage_remove_poller_from_router($router)
 function data_usage_remove_poller()
 {
     data_usage_require_admin();
-    $csrf_token = $_POST['csrf_token'] ?? $_GET['csrf_token'] ?? '';
-    if (!data_usage_csrf_check($csrf_token)) {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !data_usage_csrf_check($_POST['csrf_token'] ?? '')) {
         r2(getUrl('plugin/data_usage_scripts'), 'e', 'Security token expired. Please try again.');
     }
 
-    $routerId = isset($_POST['router_id']) ? (int)$_POST['router_id'] : (isset($_GET['router_id']) ? (int)$_GET['router_id'] : 0);
+    $routerId = isset($_POST['router_id']) ? (int)$_POST['router_id'] : 0;
 
     $routers = [];
     if ($routerId > 0) {
@@ -4058,6 +3829,6 @@ if (PHP_SAPI === 'cli' && in_array('--cron', $argv ?? [], true) && realpath($arg
         require_once $root . '/init.php';
     }
 
-    data_usage_sync(true);
+    data_usage_sync();
     exit(0);
 }

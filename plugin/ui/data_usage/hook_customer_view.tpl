@@ -1,112 +1,127 @@
-<div class="cv-card" id="du-customer-connection-card" style="display:none;">
-    <div class="cv-card-header">
-        <h4 class="cv-card-title"><i class="fa fa-plug text-primary"></i> Connection Details</h4>
-    </div>
-    <div class="cv-card-body">
-        <div class="subscription-card" style="margin-bottom:0;">
-            <div class="sub-header">
-                <div class="sub-title"><span style="font-size:15px;">{$duConn.subTitle|escape}</span></div>
-                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-                    <span id="du-cv-badge" class="c-badge {if $duConn.online}c-badge-success{else}c-badge-danger{/if}">
-                        <span class="c-dot {if $duConn.online}c-dot-success{else}c-dot-danger{/if}"></span>
-                        {if $duConn.online}Online{else}Offline{/if}
-                    </span>
-                </div>
-            </div>
-            <div class="sub-meta-grid">
-                <div class="sub-meta-item">
-                    <span class="sub-meta-item-label">IP Address</span>
-                    <span id="du-cv-ip" class="sub-meta-item-value" style="font-family:monospace;">{$duConn.ip|escape}</span>
-                </div>
-                <div class="sub-meta-item">
-                    <span class="sub-meta-item-label">MAC Address</span>
-                    <span id="du-cv-mac" class="sub-meta-item-value" style="font-family:monospace;">{$duConn.mac|escape}</span>
-                </div>
-                <div class="sub-meta-item">
-                    <span id="du-cv-uptime-label" class="sub-meta-item-label">{if $duConn.online}Uptime{else}Last Session{/if}</span>
-                    <span id="du-cv-uptime" class="sub-meta-item-value">{$duConn.uptime|escape}</span>
-                </div>
-                <div class="sub-meta-item">
-                    <span class="sub-meta-item-label">Session Usage</span>
-                    <span id="du-cv-session" class="sub-meta-item-value">{$duConn.sessTotalFmt|escape}</span>
-                </div>
-            </div>
-            <div id="du-cv-traffic-box" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid #e5e7eb;">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-                    <div style="display:flex;align-items:center;gap:14px;font-size:13px;">
-                        <span><strong style="color:#2563eb;">Download: <span id="du-cv-dl">0 bps</span></strong></span>
-                        <span><strong style="color:#ea580c;">Upload: <span id="du-cv-ul">0 bps</span></strong></span>
-                        <span id="du-cv-tstate" class="text-muted" style="font-size:11px;"></span>
-                    </div>
-                    <button type="button" id="du-cv-tstop" class="btn btn-xs btn-default">Stop</button>
-                </div>
-                <div style="position:relative;height:110px;width:100%;"><canvas id="du-cv-chart"></canvas></div>
-            </div>
-            <div class="sub-actions">
-                {if $duConn.routerId > 0}
-                <button type="button" id="du-cv-refresh-btn" class="btn btn-sm btn-default" title="Refresh from router"><i class="fa fa-refresh"></i> Refresh</button>
-                <button type="button" id="du-cv-traffic-btn" class="btn btn-sm btn-info"{if !$duConn.online} disabled title="User is offline"{/if}><i class="fa fa-tachometer"></i> Live Traffic</button>
-                {/if}
-                <a href="{$duConn.detailsUrl|escape}" class="btn btn-sm btn-primary"><i class="fa fa-line-chart"></i> Full Usage</a>
-            </div>
-            <div style="margin-top:6px;text-align:right;font-size:10px;opacity:0.45;">Developed by <a href="https://t.me/mhmd_3010" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;">mahmud</a></div>
+<div class="box box-primary" id="du-customer-connection-card" style="display:none;">
+    <div class="box-header with-border">
+        <h3 class="box-title"><i class="fa fa-plug text-primary" aria-hidden="true"></i> Connection Details</h3>
+        <div class="box-tools pull-right">
+            <span id="du-cv-badge" class="label {if $duConn.online}label-success{else}label-danger{/if}">
+                {if $duConn.online}Online{else}Offline{/if}
+            </span>
         </div>
+    </div>
+    <div class="box-body">
+        <p class="text-muted"><strong>{$duConn.subTitle|escape}</strong></p>
+        <div class="row">
+            <div class="col-xs-6 col-sm-3">
+                <small class="text-muted text-uppercase">IP Address</small>
+                <div id="du-cv-ip"><strong>{$duConn.ip|escape}</strong></div>
+            </div>
+            <div class="col-xs-6 col-sm-3">
+                <small class="text-muted text-uppercase">MAC Address</small>
+                <div id="du-cv-mac"><strong>{$duConn.mac|escape}</strong></div>
+            </div>
+            <div class="col-xs-6 col-sm-3">
+                <small id="du-cv-uptime-label" class="text-muted text-uppercase">{if $duConn.online}Uptime{else}Last Session{/if}</small>
+                <div id="du-cv-uptime"><strong>{$duConn.uptime|escape}</strong></div>
+            </div>
+            <div class="col-xs-6 col-sm-3">
+                <small class="text-muted text-uppercase">Session Usage</small>
+                <div id="du-cv-session"><strong>{$duConn.sessTotalFmt|escape}</strong></div>
+            </div>
+        </div>
+        <div id="du-cv-traffic-box" style="display:none;">
+            <hr>
+            <div class="clearfix" style="margin-bottom:6px;">
+                <span id="du-cv-leg-dl" role="button" tabindex="0" style="cursor:pointer;"><span style="display:inline-block;width:10px;height:2px;background:#2563eb;vertical-align:middle;margin-right:4px;"></span>Download <strong id="du-cv-dl">0 bps</strong></span>
+                &nbsp;&nbsp;
+                <span id="du-cv-leg-ul" role="button" tabindex="0" style="cursor:pointer;"><span style="display:inline-block;width:10px;height:2px;background:#16a34a;vertical-align:middle;margin-right:4px;"></span>Upload <strong id="du-cv-ul">0 bps</strong></span>
+                <small id="du-cv-tstate" class="text-muted pull-right"></small>
+            </div>
+            <div id="du-cv-svg-plot" style="position:relative;width:100%;height:140px;touch-action:none;"></div>
+        </div>
+    </div>
+    <div class="box-footer text-right">
+        {if $duConn.routerId > 0}
+            <button type="button" id="du-cv-refresh-btn" class="btn btn-sm btn-default">
+                <i class="fa fa-refresh" aria-hidden="true"></i> Refresh
+            </button>
+            <button type="button" id="du-cv-traffic-btn" class="btn btn-sm btn-info"{if !$duConn.online} disabled title="User is offline"{/if}>
+                <i class="fa fa-tachometer" aria-hidden="true"></i> Live Traffic
+            </button>
+            <form id="du-cv-disconnect-form" method="POST" action="{$duConn.disconnectUrl|escape}" style="display:inline-block;margin:0;">
+                <input type="hidden" name="csrf_token" value="{$duConn.csrfToken|escape}">
+                <input type="hidden" name="session_id" id="du-cv-dc-sid" value="{$duConn.sessionId|escape}">
+                <input type="hidden" name="router_id" value="{$duConn.routerId}">
+                <input type="hidden" name="username" value="{$duConn.username|escape}">
+                <input type="hidden" name="customer_id" value="{$duConn.customerId}">
+                <input type="hidden" name="redirect_to" value="customer_view">
+                <button type="button" id="du-cv-disconnect-btn" class="btn btn-sm btn-danger"{if !$duConn.online} disabled title="User is offline"{/if}>
+                    <i class="fa fa-power-off" aria-hidden="true"></i> Disconnect
+                </button>
+            </form>
+        {/if}
+        <a href="{$duConn.detailsUrl|escape}" class="btn btn-sm btn-primary">
+            <i class="fa fa-line-chart" aria-hidden="true"></i> Details
+        </a>
     </div>
 </div>
 <script>
+var duConnCfg = {$duConnCfg};
+{literal}
 (function() {
-    var cfg = {$duConnCfg};
+    var cfg = duConnCfg;
     function mount() {
         var card = document.getElementById('du-customer-connection-card');
         if (!card) return;
-        var tabs = document.querySelector('.cv-tabs');
-        var isLegacy = !(tabs && tabs.closest('.cv-card'));
-        if (!isLegacy) {
-            var c = tabs.closest('.cv-card');
-            c.parentNode.insertBefore(card, c);
+        var rightCol = document.querySelector('.content .row > .col-sm-8, .content .row > .col-md-8, .row > .col-sm-8, .row > .col-md-8');
+        if (rightCol) {
+            rightCol.insertBefore(card, rightCol.firstChild);
         } else {
-            card.className = 'box box-primary';
-            var hdr = card.querySelector('.cv-card-header');
-            if (hdr) hdr.className = 'box-header with-border';
-            var ttl = card.querySelector('.cv-card-title');
-            if (ttl) ttl.className = 'box-title';
-            var bdy = card.querySelector('.cv-card-body');
-            if (bdy) bdy.className = 'box-body';
-            var subHdr = card.querySelector('.sub-header');
-            if (subHdr) { subHdr.style.display = 'flex'; subHdr.style.justifyContent = 'space-between'; subHdr.style.alignItems = 'center'; subHdr.style.marginBottom = '12px'; }
-            var badge = document.getElementById('du-cv-badge');
-            if (badge) {
-                var isOn = badge.classList.contains('c-badge-success');
-                badge.className = 'label ' + (isOn ? 'label-success' : 'label-danger');
-                badge.textContent = isOn ? 'Online' : 'Offline';
-            }
-            var grid = card.querySelector('.sub-meta-grid');
-            if (grid) {
-                grid.className = 'row';
-                grid.style.marginBottom = '12px';
-                var items = grid.querySelectorAll('.sub-meta-item');
-                for (var i = 0; i < items.length; i++) {
-                    items[i].className = 'col-xs-6 col-sm-3';
-                    items[i].style.marginBottom = '8px';
-                    var lblEl = items[i].querySelector('.sub-meta-item-label');
-                    if (lblEl) { lblEl.className = 'text-muted'; lblEl.style.cssText = 'display:block;font-size:11px;text-transform:uppercase;'; }
-                    var valEl = items[i].querySelector('.sub-meta-item-value');
-                    if (valEl) { valEl.style.cssText = (valEl.style.cssText || '') + ';display:block;font-weight:600;font-size:13px;'; }
-                }
-            }
-            var acts = card.querySelector('.sub-actions');
-            if (acts) { acts.className = 'text-right'; acts.style.marginTop = '12px'; }
-            var rightCol = document.querySelector('.content .row > .col-sm-8, .content .row > .col-md-8, .row > .col-sm-8, .row > .col-md-8');
-            if (rightCol) {
-                rightCol.insertBefore(card, rightCol.firstChild);
-            } else {
-                var content = document.querySelector('.content');
-                if (content) content.insertBefore(card, content.firstChild);
-            }
+            var content = document.querySelector('.content');
+            if (content) content.insertBefore(card, content.firstChild);
         }
         card.style.display = '';
 
         var rBtn = document.getElementById('du-cv-refresh-btn');
+        var tBtn = document.getElementById('du-cv-traffic-btn');
+        var dBtn = document.getElementById('du-cv-disconnect-btn');
+        var dForm = document.getElementById('du-cv-disconnect-form');
+        var dSid = document.getElementById('du-cv-dc-sid');
+        var tBox = document.getElementById('du-cv-traffic-box');
+        var tTimer = null, tRunning = false, tEnd = 0, dl = [], ul = [], lbl = [], showDl = true, showUl = true;
+        var legDl = document.getElementById('du-cv-leg-dl');
+        var legUl = document.getElementById('du-cv-leg-ul');
+        if (legDl) legDl.addEventListener('click', function() {
+            if (showDl && !showUl) return;
+            showDl = !showDl;
+            legDl.style.opacity = showDl ? '1' : '0.4';
+            legDl.style.textDecoration = showDl ? 'none' : 'line-through';
+            renderSvgChart();
+        });
+        if (legUl) legUl.addEventListener('click', function() {
+            if (showUl && !showDl) return;
+            showUl = !showUl;
+            legUl.style.opacity = showUl ? '1' : '0.4';
+            legUl.style.textDecoration = showUl ? 'none' : 'line-through';
+            renderSvgChart();
+        });
+
+        if (dBtn && dForm) {
+            dBtn.addEventListener('click', function() {
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        title: 'Disconnect User?',
+                        text: 'Disconnect "' + cfg.username + '" from the router?',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'Disconnect'
+                    }).then(function(result) {
+                        if (result.isConfirmed) dForm.submit();
+                    });
+                } else if (confirm('Disconnect "' + cfg.username + '" from the router?')) {
+                    dForm.submit();
+                }
+            });
+        }
+
         if (rBtn) {
             rBtn.addEventListener('click', function() {
                 rBtn.disabled = true;
@@ -117,29 +132,27 @@
                     .then(function(d) {
                         if (!d || d.status !== 'success') return;
                         var b = document.getElementById('du-cv-badge');
-                        var ul = document.getElementById('du-cv-uptime-label');
+                        var uLabel = document.getElementById('du-cv-uptime-label');
                         if (b) {
-                            if (isLegacy) {
-                                b.className = 'label ' + (d.online ? 'label-success' : 'label-danger');
-                                b.textContent = d.online ? 'Online' : 'Offline';
-                            } else {
-                                b.className = 'c-badge ' + (d.online ? 'c-badge-success' : 'c-badge-danger');
-                                b.innerHTML = '<span class="c-dot ' + (d.online ? 'c-dot-success' : 'c-dot-danger') + '"></span> ' + (d.online ? 'Online' : 'Offline');
-                            }
+                            b.className = 'label ' + (d.online ? 'label-success' : 'label-danger');
+                            b.textContent = d.online ? 'Online' : 'Offline';
                         }
-                        if (ul) ul.textContent = d.online ? 'Uptime' : 'Last Session';
-                        if (d.ip) document.getElementById('du-cv-ip').textContent = d.ip;
-                        if (d.mac) document.getElementById('du-cv-mac').textContent = d.mac;
-                        if (d.uptime) document.getElementById('du-cv-uptime').textContent = d.uptime;
-                        if (d.total) document.getElementById('du-cv-session').textContent = d.total;
+                        if (uLabel) uLabel.textContent = d.online ? 'Uptime' : 'Last Session';
+                        if (d.ip) document.getElementById('du-cv-ip').innerHTML = '<strong>' + d.ip + '</strong>';
+                        if (d.mac) document.getElementById('du-cv-mac').innerHTML = '<strong>' + d.mac + '</strong>';
+                        if (d.uptime) document.getElementById('du-cv-uptime').innerHTML = '<strong>' + d.uptime + '</strong>';
+                        if (d.total) document.getElementById('du-cv-session').innerHTML = '<strong>' + d.total + '</strong>';
+                        if (d.session_id && dSid) dSid.value = d.session_id;
                         if (d.service) cfg.service = d.service;
                         if (tBtn) {
                             tBtn.disabled = !d.online;
                             tBtn.title = d.online ? '' : 'User is offline';
                         }
-                        if (!d.online && tRunning) {
-                            stopT('User is offline');
+                        if (dBtn) {
+                            dBtn.disabled = !d.online;
+                            dBtn.title = d.online ? '' : 'User is offline';
                         }
+                        if (!d.online && tRunning) stopT('User is offline');
                     })
                     .catch(function() {})
                     .finally(function() {
@@ -149,70 +162,134 @@
             });
         }
 
-        var tBtn = document.getElementById('du-cv-traffic-btn');
-        var tBox = document.getElementById('du-cv-traffic-box');
-        var tStop = document.getElementById('du-cv-tstop');
-        var tTimer = null, tRunning = false, tEnd = 0, tChart = null, dl = [], ul = [], lbl = [];
-
         function stopT(msg) {
             tRunning = false;
             clearTimeout(tTimer);
             var st = document.getElementById('du-cv-tstate');
             if (st) st.textContent = msg || 'Stopped';
-            if (tBtn) tBtn.innerHTML = '<i class="fa fa-tachometer"></i> Live Traffic';
+            if (tBtn) tBtn.innerHTML = '<i class="fa fa-tachometer" aria-hidden="true"></i> Live Traffic';
         }
 
         function formatBps(bps) {
             if (!bps || bps <= 0) return '0 bps';
             if (bps >= 1000000000) return (bps / 1000000000).toFixed(1) + ' Gbps';
             if (bps >= 1000000) return (bps / 1000000).toFixed(1) + ' Mbps';
-            if (bps >= 1000) return (bps / 1000).toFixed(1) + ' kbps';
+            if (bps >= 1000) return (bps / 1000).toFixed(1) + ' Kbps';
             return Math.round(bps) + ' bps';
         }
 
-        function ensureChart() {
-            if (tChart) return;
-            if (typeof Chart === 'undefined') {
-                var st = document.getElementById('du-cv-tstate');
-                if (st) st.textContent = 'Chart.js not loaded';
-                return;
+        function niceMax(v) {
+            if (!v || v <= 0) return 1000;
+            var p = Math.pow(10, Math.floor(Math.log10(v)));
+            var n = v / p;
+            return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+        }
+
+        function renderSvgChart() {
+            var container = document.getElementById('du-cv-svg-plot');
+            if (!container) return;
+            var W = Math.max(240, container.clientWidth || 480);
+            var H = 140;
+            var padL = 62, padR = 10, padT = 10, padB = 22;
+            var plotW = W - padL - padR, plotH = H - padT - padB;
+            var n = dl.length;
+            var slots = 60;
+            var secs = Math.round((slots * (cfg.pollMs || 1000)) / 1000);
+            var winLbl = secs >= 60 ? Math.round(secs / 60) + ' min ago' : secs + 's ago';
+            var maxVal = 0;
+            for (var i = 0; i < n; i++) {
+                if (showDl && dl[i] > maxVal) maxVal = dl[i];
+                if (showUl && ul[i] > maxVal) maxVal = ul[i];
             }
-            var cv = document.getElementById('du-cv-chart');
-            if (!cv) return;
-            tChart = new Chart(cv.getContext('2d'), {
-                type: 'line',
-                data: {
-                    labels: lbl,
-                    datasets: [
-                        { label: 'Download', data: dl, borderColor: '#2563eb', backgroundColor: '#2563eb', fill: false, tension: 0.15, borderWidth: 1.75, pointRadius: 0, pointHoverRadius: 4 },
-                        { label: 'Upload', data: ul, borderColor: '#ea580c', backgroundColor: '#ea580c', fill: false, tension: 0.15, borderWidth: 1.75, pointRadius: 0, pointHoverRadius: 4 }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    animation: false,
-                    layout: { padding: { left: 0, right: 10, top: 4, bottom: 0 } },
-                    interaction: { mode: 'index', intersect: false },
-                    plugins: {
-                        legend: {
-                            display: true,
-                            position: 'top',
-                            align: 'end',
-                            labels: { boxWidth: 14, boxHeight: 2, font: { size: 11 }, color: '#475569', padding: 8 }
-                        },
-                        tooltip: {
-                            callbacks: {
-                                label: function(c) { return c.dataset.label + ': ' + formatBps(c.raw); }
-                            }
-                        }
-                    },
-                    scales: {
-                        x: { afterFit: function(axis) { axis.height = 22; }, grid: { display: false, drawBorder: false }, ticks: { maxRotation: 0, minRotation: 0, autoSkip: true, maxTicksLimit: 4, font: { size: 10 }, color: '#94a3b8' } },
-                        y: { beginAtZero: true, suggestedMax: 1000, afterFit: function(axis) { axis.width = 64; }, grid: { color: '#f1f5f9', drawBorder: false }, ticks: { maxTicksLimit: 3, font: { size: 10 }, color: '#64748b', callback: function(v) { return formatBps(v); } } }
-                    }
-                }
+            var top = niceMax(maxVal);
+            var X = function(idx) {
+                var slot = Math.max(0, slots - n + idx);
+                return padL + (slot / (slots - 1)) * plotW;
+            };
+            var Y = function(v) { return padT + plotH - (Math.min(top, Math.max(0, v)) / top) * plotH; };
+
+            var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" style="display:block;overflow:visible;">';
+            [0, 0.5, 1].forEach(function(f) {
+                var y = Y(top * f).toFixed(1);
+                svg += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y + '" y2="' + y + '" stroke="rgba(128,128,128,0.22)" stroke-width="1"></line>';
+                svg += '<text x="' + (padL - 8) + '" y="' + (parseFloat(y) + 4) + '" text-anchor="end" fill="currentColor" opacity="0.65" font-size="11">' + formatBps(top * f) + '</text>';
             });
+            svg += '<text x="' + padL + '" y="' + (H - 4) + '" text-anchor="start" fill="currentColor" opacity="0.65" font-size="11">' + winLbl + '</text>';
+            svg += '<text x="' + (W - padR) + '" y="' + (H - 4) + '" text-anchor="end" fill="currentColor" opacity="0.65" font-size="11">now</text>';
+            var drawLine = function(arr, color) {
+                if (arr.length === 0) return '';
+                if (arr.length === 1) return '<circle cx="' + X(0).toFixed(1) + '" cy="' + Y(arr[0]).toFixed(1) + '" r="3" fill="' + color + '"></circle>';
+                var d = '';
+                for (var j = 0; j < arr.length; j++) {
+                    d += (j === 0 ? 'M' : 'L') + X(j).toFixed(1) + ' ' + Y(arr[j]).toFixed(1) + ' ';
+                }
+                return '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>';
+            };
+            if (showDl) svg += drawLine(dl, '#2563eb');
+            if (showUl) svg += drawLine(ul, '#16a34a');
+            svg += '<line class="du-cross" x1="0" x2="0" y1="' + padT + '" y2="' + (H - padB) + '" stroke="rgba(128,128,128,0.55)" stroke-width="1" style="display:none;"></line>';
+            svg += '<circle class="du-dot-dl" cx="0" cy="0" r="4" fill="#2563eb" style="display:none;"></circle>';
+            svg += '<circle class="du-dot-ul" cx="0" cy="0" r="4" fill="#16a34a" style="display:none;"></circle>';
+            svg += '</svg>';
+            svg += '<div class="popover du-tip" style="display:none;position:absolute;top:6px;pointer-events:none;z-index:10;padding:6px 10px;min-width:130px;font-size:12px;"></div>';
+            container.innerHTML = svg;
+
+            var cross = container.querySelector('.du-cross');
+            var dotDl = container.querySelector('.du-dot-dl');
+            var dotUl = container.querySelector('.du-dot-ul');
+            var tip = container.querySelector('.du-tip');
+            var move = function(e) {
+                if (n === 0) return;
+                var rect = container.getBoundingClientRect();
+                var clientX = e.clientX !== undefined ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
+                var relX = Math.max(padL, Math.min(W - padR, (clientX - rect.left) * (W / rect.width)));
+                var firstX = X(0);
+                if (relX < firstX - 6) {
+                    cross.style.display = 'none';
+                    dotDl.style.display = 'none';
+                    dotUl.style.display = 'none';
+                    tip.style.display = 'none';
+                    return;
+                }
+                var frac = (W - padR - firstX) > 0 ? Math.max(0, Math.min(1, (relX - firstX) / (W - padR - firstX))) : 1;
+                var idx = n <= 1 ? 0 : Math.round(frac * (n - 1));
+                var cx = X(idx);
+                cross.setAttribute('x1', cx);
+                cross.setAttribute('x2', cx);
+                cross.style.display = '';
+                if (showDl) {
+                    dotDl.setAttribute('cx', cx);
+                    dotDl.setAttribute('cy', Y(dl[idx]));
+                    dotDl.style.display = '';
+                } else { dotDl.style.display = 'none'; }
+                if (showUl) {
+                    dotUl.setAttribute('cx', cx);
+                    dotUl.setAttribute('cy', Y(ul[idx]));
+                    dotUl.style.display = '';
+                } else { dotUl.style.display = 'none'; }
+                var tipHtml = '<div class="text-muted" style="margin-bottom:3px;">' + (lbl[idx] || '') + '</div>';
+                if (showDl) tipHtml += '<div><span style="display:inline-block;width:9px;height:2px;background:#2563eb;vertical-align:middle;margin-right:5px;"></span>Down <strong>' + formatBps(dl[idx]) + '</strong></div>';
+                if (showUl) tipHtml += '<div><span style="display:inline-block;width:9px;height:2px;background:#16a34a;vertical-align:middle;margin-right:5px;"></span>Up <strong>' + formatBps(ul[idx]) + '</strong></div>';
+                tip.innerHTML = tipHtml;
+                tip.style.display = 'block';
+                var pxX = (cx / W) * rect.width;
+                var tw = tip.offsetWidth || 140;
+                var leftPos = (pxX + 12 + tw > rect.width) ? Math.max(4, pxX - 12 - tw) : (pxX + 12);
+                tip.style.left = leftPos + 'px';
+            };
+            var leave = function() {
+                cross.style.display = 'none';
+                dotDl.style.display = 'none';
+                dotUl.style.display = 'none';
+                tip.style.display = 'none';
+            };
+            container.onpointermove = move;
+            container.onpointerleave = leave;
+            container.onpointercancel = leave;
+        }
+
+        function ensureChart() {
+            renderSvgChart();
         }
 
         function pollT() {
@@ -235,7 +312,7 @@
                         ul.push(parseFloat(d.upload_bps) || 0);
                         lbl.push(new Date().toLocaleTimeString([], { hour12: false }));
                         if (dl.length > 60) { dl.shift(); ul.shift(); lbl.shift(); }
-                        if (tChart) tChart.update('none');
+                        renderSvgChart();
                         if (d.poll_ms) cfg.pollMs = parseInt(d.poll_ms, 10) || cfg.pollMs;
                     } else {
                         stopT((d && d.message) || 'Offline');
@@ -253,13 +330,10 @@
                 ensureChart();
                 tRunning = true;
                 tEnd = Date.now() + 30000;
-                tBtn.innerHTML = '<i class="fa fa-stop"></i> Stop Traffic';
+                tBtn.innerHTML = '<i class="fa fa-stop" aria-hidden="true"></i> Stop Traffic';
                 document.getElementById('du-cv-tstate').textContent = 'Connecting...';
                 pollT();
             });
-        }
-        if (tStop) {
-            tStop.addEventListener('click', function() { stopT('Stopped'); });
         }
     }
     if (document.readyState === 'loading') {
@@ -268,4 +342,4 @@
         mount();
     }
 })();
-</script>
+{/literal}</script>

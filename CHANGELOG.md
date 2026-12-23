@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.5.0 — 2026-12-23
+
+### Added
+- **Top Users page:** Added a ranked Top 50 leaderboard with Period (`Today`, `Last 7 Days`, `This Month`, `Last 30 Days`), Router, and Service filters.
+- **30-Day Usage Bar Chart:** Added a stacked Download/Upload chart on the User Details page and removed the old Daily Usage modal.
+- **Disconnect button on Customer View:** Added a CSRF-protected **Disconnect** button on the admin `customers/view` card and renamed **Full Usage** to **Details**.
+
+### Changed
+- Rebuilt all plugin templates using native PHPNuxBill AdminLTE/Bootstrap 3 classes and a shared `_nav.tpl` bar (no custom theme color overrides) so custom themes won't break.
+- Switched live traffic graphs to a lightweight pure-SVG chart with a fixed right-anchored time window, blue/green colors, clickable Download/Upload legend toggles, and a side-flipping crosshair tooltip for both desktop and mobile.
+- Hidden the **History** tab from the toolbar for now (route kept intact).
+- Made developer attribution theme-safe (footer link + clickable page title modal, no auto-popup).
+- Reused PHPNuxBill core `Mikrotik::removePpoeActive()` / `Mikrotik::removeHotspotActiveUser()` helpers and centralized session upsert logic in one helper.
+
+### Fixed
+- Fixed DataTables Invalid JSON error on the History page caused by `trim($_GET['search'])` receiving an array.
+- Fixed live traffic modal continuing to poll RouterOS when the user is offline, and disabled **Monitor Traffic** when offline.
+- Fixed Manual Scripts accordion not opening on the Settings page.
+- Fixed undefined `$sessionId` in `single-sync`, undefined `$totalPages`/`$totalRecords` in History, `Admin::_info()->username` array access in Clear Logs, swapped log arguments on poller remove, and extra cron sync argument.
+- Enforced POST-only CSRF on Clear Logs and poller install/remove, and added missing audit logs for router write actions.
+- Reused open RouterOS API clients during dashboard checks to avoid duplicate connections.
+- Removed white dot icons from Online/Offline badges across the plugin.
+
 ## 1.4.0 — 2026-12-21
 
 ### Changed

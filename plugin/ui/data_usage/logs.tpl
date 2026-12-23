@@ -1,262 +1,188 @@
 {include file="sections/header.tpl"}
 
-<style>
-table th, table td {
-    white-space: nowrap !important;
-}
-table th {
-    text-transform: none !important;
-    font-weight: 600 !important;
-}
-</style>
+<div class="du-wrap">
+    {include file="data_usage/_nav.tpl" duTab="logs" duPageTitle="Activity Logs" duBackUrl="{$_url}plugin/data_usage_admin"}
 
-<!-- Top Navigation & Action Toolbar -->
-<div class="row" style="margin-bottom: 16px;">
-    <div class="col-sm-12" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <div style="display: flex; align-items: center; gap: 12px;">
-            <a href="javascript:history.back()" class="btn btn-sm btn-default" style="font-weight: 600; border-radius: 6px;">
-                <i class="fa fa-arrow-left"></i> Back
-            </a>
-            <h3 style="margin: 0; font-size: 20px; font-weight: 700;">
-                Activity Logs
-            </h3>
-        </div>
-        <div class="btn-group" style="display: flex; align-items: center; gap: 4px;">
-            <a class="btn btn-primary btn-xs" href="{$_url}plugin/data_usage_admin">
-                <i class="fa fa-dashboard"></i> Dashboard
-            </a>
-            <a class="btn btn-warning btn-xs" href="{$_url}plugin/data_usage_scripts">
-                <i class="fa fa-cogs"></i> Settings
-            </a>
-            <a class="btn btn-info btn-xs active" href="{$_url}plugin/data_usage_logs">
-                <i class="fa fa-list-alt"></i> Logs
-            </a>
-            <button type="button" class="btn btn-danger btn-xs" data-toggle="modal" data-target="#deleteLogsModal">
-                 Delete Logs
-            </button>
-        </div>
-    </div>
-</div>
-
-<!-- Delete / Prune Logs Modal -->
-<div class="modal fade" id="deleteLogsModal" tabindex="-1" role="dialog" aria-labelledby="deleteLogsModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document" style="max-width: 480px;">
-        <div class="modal-content">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title" id="deleteLogsModalLabel" style="font-weight: 700; margin: 0;">
-                     Delete Activity Logs
-                </h4>
-            </div>
-            <form method="POST" action="{$_url}plugin/data_usage_clear_logs" id="deleteLogsForm">
-                <input type="hidden" name="csrf_token" value="{$csrf_token}">
-                <div class="modal-body" style="padding: 20px;">
-                    <p class="text-muted" style="font-size: 13px; margin-bottom: 16px;">
-                        Choose whether to prune older logs while keeping recent records, or wipe all logs permanently.
-                    </p>
-                    
-                    <div class="panel panel-default" style="margin-bottom: 14px;"><div class="panel-body">
-                        <div class="radio" style="margin-top: 0; margin-bottom: 8px;">
-                            <label style="font-weight: 600;">
-                                <input type="radio" name="delete_action" id="delete_older" value="older" checked onchange="toggleDeleteDays()">
-                                Keep recent logs and delete older
-                            </label>
-                        </div>
-                        <div id="keepDaysGroup" style="margin-left: 20px; display: flex; align-items: center; gap: 8px;">
-                            <span class="text-muted" style="font-size: 12px;">Keep logs for:</span>
-                            <input type="number" id="keep_days_input" name="keep_days" class="form-control input-sm" value="7" min="1" max="365" style="width: 75px; font-weight: 600;">
-                            <span class="text-muted" style="font-size: 12px;">days (delete older)</span>
-                        </div>
-                    </div></div>
-
-                    <div class="panel panel-danger" style="margin-bottom: 0;"><div class="panel-body">
-                        <div class="radio" style="margin-top: 0; margin-bottom: 0;">
-                            <label class="text-danger" style="font-weight: 600;">
-                                <input type="radio" name="delete_action" id="delete_all" value="all" onchange="toggleDeleteDays()">
-                                Delete ALL logs permanently
-                            </label>
-                        </div>
-                    </div></div>
+    <div class="box box-default">
+        <div class="box-body">
+            <form method="GET" action="{$_url}plugin/data_usage_logs" class="form-inline du-filter-bar">
+                <input type="hidden" name="_route" value="plugin/data_usage_logs">
+                <div class="du-filter-group">
+                    <label for="du_log_router">Router</label>
+                    <select id="du_log_router" name="router_id" class="form-control input-sm">
+                        <option value="0">All Routers</option>
+                        {foreach $routers as $r}
+                            <option value="{$r->id}" {if $filterRouter == $r->id}selected{/if}>{$r->name|escape}</option>
+                        {/foreach}
+                    </select>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">Cancel</button>
-                    <button type="button" class="btn btn-danger btn-sm" onclick="submitDeleteLogs()">
-                         Delete Logs
-                    </button>
+                <div class="du-filter-group">
+                    <label for="du_log_event">Event</label>
+                    <select id="du_log_event" name="event_type" class="form-control input-sm">
+                        <option value="">All Events</option>
+                        <option value="batch-sync" {if $filterEvent == 'batch-sync'}selected{/if}>Batch Sync</option>
+                        <option value="session-start" {if $filterEvent == 'session-start'}selected{/if}>Connected</option>
+                        <option value="session-end" {if $filterEvent == 'session-end'}selected{/if}>Disconnected</option>
+                        <option value="single-sync" {if $filterEvent == 'single-sync'}selected{/if}>Single Sync</option>
+                        <option value="cron-sync" {if $filterEvent == 'cron-sync'}selected{/if}>Cron Sync</option>
+                        <option value="disconnect" {if $filterEvent == 'disconnect'}selected{/if}>Admin Disconnect</option>
+                        <option value="profile-scripts" {if $filterEvent == 'profile-scripts'}selected{/if}>Profile Scripts</option>
+                        <option value="poller-install" {if $filterEvent == 'poller-install'}selected{/if}>Poller Install</option>
+                        <option value="poller-remove" {if $filterEvent == 'poller-remove'}selected{/if}>Poller Remove</option>
+                        <option value="webhook-error" {if $filterEvent == 'webhook-error'}selected{/if}>Errors</option>
+                    </select>
                 </div>
+                <div class="du-filter-group">
+                    <label for="du_log_status">Status</label>
+                    <select id="du_log_status" name="status" class="form-control input-sm">
+                        <option value="">All Statuses</option>
+                        <option value="success" {if $filterStatus == 'success'}selected{/if}>Success</option>
+                        <option value="info" {if $filterStatus == 'info'}selected{/if}>Info</option>
+                        <option value="warning" {if $filterStatus == 'warning'}selected{/if}>Warning</option>
+                        <option value="error" {if $filterStatus == 'error'}selected{/if}>Error</option>
+                    </select>
+                </div>
+                <div class="du-filter-group">
+                    <label for="du_log_search">Search</label>
+                    <input type="text" id="du_log_search" name="search" class="form-control input-sm" placeholder="User, details, IP" value="{$search|escape}">
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">
+                    <i class="fa fa-filter" aria-hidden="true"></i> Filter
+                </button>
+                <a href="{$_url}plugin/data_usage_logs" class="btn btn-default btn-sm">Reset</a>
             </form>
         </div>
     </div>
-</div>
 
-<!-- Filter Toolbar -->
-<div class="panel panel-default" style="margin-bottom: 18px;">
-    <div class="panel-body" style="padding: 12px 16px;">
-        <form method="GET" action="{$_url}plugin/data_usage_logs" class="form-inline" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
-            <input type="hidden" name="_route" value="plugin/data_usage_logs">
-
-            <div class="form-group" style="margin-bottom: 0;">
-                <label style="font-size: 12px; margin-right: 4px; font-weight: 600;">Router:</label>
-                <select name="router_id" class="form-control input-sm" style="font-size: 11px;">
-                    <option value="0">All Routers</option>
-                    {foreach $routers as $r}
-                    <option value="{$r->id}" {if $filterRouter == $r->id}selected{/if}>{$r->name}</option>
-                    {/foreach}
-                </select>
+    <div class="box box-primary">
+        <div class="box-header with-border">
+            <h3 class="box-title">System Events</h3>
+            <div class="box-tools pull-right">
+                <button type="button" class="btn btn-xs btn-default" onclick="window.location.reload();">
+                    <i class="fa fa-refresh" aria-hidden="true"></i> Refresh
+                </button>
+                <button type="button" class="btn btn-xs btn-danger" data-toggle="modal" data-target="#deleteLogsModal">
+                    <i class="fa fa-trash" aria-hidden="true"></i> Delete Logs
+                </button>
             </div>
-
-            <div class="form-group" style="margin-bottom: 0;">
-                <label style="font-size: 12px; margin-right: 4px; font-weight: 600;">Event:</label>
-                <select name="event_type" class="form-control input-sm" style="font-size: 11px;">
-                    <option value="">All Events</option>
-                    <option value="batch-sync" {if $filterEvent == 'batch-sync'}selected{/if}>Batch Sync</option>
-                    <option value="session-start" {if $filterEvent == 'session-start'}selected{/if}>Connected (on-up)</option>
-                    <option value="session-end" {if $filterEvent == 'session-end'}selected{/if}>Disconnected (on-down)</option>
-                    <option value="single-sync" {if $filterEvent == 'single-sync'}selected{/if}>Single Sync</option>
-                    <option value="cron-sync" {if $filterEvent == 'cron-sync'}selected{/if}>Cron Sync</option>
-                    <option value="disconnect" {if $filterEvent == 'disconnect'}selected{/if}>Admin Disconnect</option>
-                    <option value="webhook-error" {if $filterEvent == 'webhook-error'}selected{/if}>Errors</option>
-                </select>
+        </div>
+        <div class="box-body">
+            <div class="table-responsive">
+                <table id="datatable" class="table table-bordered table-striped table-hover du-table" width="100%">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Router</th>
+                            <th>User</th>
+                            <th class="text-center">Status</th>
+                            <th>Details</th>
+                            <th>Source IP</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {foreach $logs as $l}
+                            <tr>
+                                <td class="du-num text-nowrap">{$l.log_time|escape}</td>
+                                <td>
+                                    {if $l.router_name}
+                                        {$l.router_name|escape}
+                                    {elseif $l.router_id > 0}
+                                        Router #{$l.router_id}
+                                    {else}
+                                        <span class="text-muted">-</span>
+                                    {/if}
+                                </td>
+                                <td>
+                                    {if $l.username}
+                                        <a href="{$_url}plugin/data_usage_user&username={$l.username|urlencode}{if $l.router_id > 0}&router_id={$l.router_id}{/if}"><strong>{$l.username|escape}</strong></a>
+                                    {else}
+                                        <span class="text-muted">-</span>
+                                    {/if}
+                                </td>
+                                <td class="text-center">
+                                    {if $l.status == 'success'}
+                                        <span class="label label-success"><i class="fa fa-check" aria-hidden="true"></i> Success</span>
+                                    {elseif $l.status == 'warning'}
+                                        <span class="label label-warning"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> Warning</span>
+                                    {elseif $l.status == 'error'}
+                                        <span class="label label-danger"><i class="fa fa-times" aria-hidden="true"></i> Error</span>
+                                    {else}
+                                        <span class="label label-info"><i class="fa fa-info" aria-hidden="true"></i> Info</span>
+                                    {/if}
+                                </td>
+                                <td>{$l.details|escape}</td>
+                                <td class="du-mono">{if $l.ip_address}{$l.ip_address|escape}{else}<span class="text-muted">-</span>{/if}</td>
+                            </tr>
+                        {foreachelse}
+                            <tr>
+                                <td colspan="6" class="text-center text-muted">No log records found.</td>
+                            </tr>
+                        {/foreach}
+                    </tbody>
+                </table>
             </div>
-
-            <div class="form-group" style="margin-bottom: 0;">
-                <label style="font-size: 12px; margin-right: 4px; font-weight: 600;">Status:</label>
-                <select name="status" class="form-control input-sm" style="font-size: 11px;">
-                    <option value="">All Statuses</option>
-                    <option value="success" {if $filterStatus == 'success'}selected{/if}>Success</option>
-                    <option value="info" {if $filterStatus == 'info'}selected{/if}>Info</option>
-                    <option value="warning" {if $filterStatus == 'warning'}selected{/if}>Warning</option>
-                    <option value="error" {if $filterStatus == 'error'}selected{/if}>Error</option>
-                </select>
-            </div>
-
-            <div class="form-group" style="margin-bottom: 0;">
-                <label style="font-size: 12px; margin-right: 4px; font-weight: 600;">Search:</label>
-                <input type="text" name="search" class="form-control input-sm" placeholder="User, details, IP..." value="{$search}" style="font-size: 11px;">
-            </div>
-
-            <button type="submit" class="btn btn-primary btn-sm">
-                <i class="fa fa-filter"></i> Filter
-            </button>
-            <a href="{$_url}plugin/data_usage_logs" class="btn btn-default btn-sm">
-                <i class="fa fa-refresh"></i> Reset
-            </a>
-        </form>
+        </div>
     </div>
-</div>
 
-<!-- Logs Data Table Panel -->
-<div class="panel panel-hovered mb20 panel-primary">
-    <div class="panel-heading" style="display: flex; justify-content: space-between; align-items: center;">
-        <span>
-            System Events
-        </span>
-        <button type="button" class="btn btn-xs btn-default" onclick="window.location.reload();" style="border-radius: 4px;">
-            <i class="fa fa-refresh"></i> Refresh
-        </button>
-    </div>
-    <div class="panel-body">
-        <div class="table-responsive">
-            <table id="datatable" class="table table-bordered table-striped table-hover" style="margin-bottom: 0; width: 100%;">
-                <thead>
-                    <tr>
-                        <th style="width: 150px;">Timestamp</th>
-                        <th style="width: 140px;">Router</th>
-                        <th style="width: 130px;">User</th>
-                        <th style="width: 80px; text-align: center;">Status</th>
-                        <th>Details</th>
-                        <th style="width: 120px;">Source IP</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {foreach $logs as $l}
-                    <tr>
-                        <td style="white-space: nowrap; font-weight: 600;">
-                            {$l.log_time}
-                        </td>
-                        <td>
-                            {if $l.router_name}
-                                {$l.router_name}
-                            {elseif $l.router_id > 0}
-                                Router #{$l.router_id}
-                            {else}
-                                <span class="text-muted">-</span>
-                            {/if}
-                        </td>
-                        <td>
-                            {if $l.username}
-                                <a href="{$_url}plugin/data_usage_user&username={$l.username|urlencode}{if $l.router_id > 0}&router_id={$l.router_id}{/if}" style="font-weight: 600;">
-                                    {$l.username}
-                                </a>
-                            {else}
-                                <span class="text-muted">-</span>
-                            {/if}
-                        </td>
-                        <td style="text-align: center;">
-                            {if $l.status == 'success'}
-                                <span class="label label-success">Success</span>
-                            {elseif $l.status == 'warning'}
-                                <span class="label label-warning">Warning</span>
-                            {elseif $l.status == 'error'}
-                                <span class="label label-danger">Error</span>
-                            {else}
-                                <span class="label label-info">Info</span>
-                            {/if}
-                        </td>
-                        <td>
-                            {$l.details}
-                        </td>
-                        <td>
-                            {if $l.ip_address}
-                                <span style="font-family: monospace;">{$l.ip_address}</span>
-                            {else}
-                                <span class="text-muted">-</span>
-                            {/if}
-                        </td>
-                    </tr>
-                    {foreachelse}
-                    <tr>
-                        <td colspan="6" class="text-center text-muted" style="padding: 24px;">
-                            No log records found.
-                        </td>
-                    </tr>
-                    {/foreach}
-                </tbody>
-            </table>
+    <div class="modal fade" id="deleteLogsModal" tabindex="-1" role="dialog" aria-labelledby="deleteLogsModalLabel">
+        <div class="modal-dialog modal-sm" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                    <h4 class="modal-title" id="deleteLogsModalLabel">Delete Activity Logs</h4>
+                </div>
+                <form method="POST" action="{$_url}plugin/data_usage_clear_logs" id="deleteLogsForm">
+                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                    <div class="modal-body">
+                        <div class="radio">
+                            <label for="delete_older">
+                                <input type="radio" name="delete_action" id="delete_older" value="older" checked onchange="toggleDeleteDays()">
+                                Keep recent logs
+                            </label>
+                        </div>
+                        <div id="keepDaysGroup" class="form-group">
+                            <label for="keep_days_input">Keep days</label>
+                            <input type="number" id="keep_days_input" name="keep_days" class="form-control input-sm" value="7" min="1" max="365">
+                        </div>
+                        <hr>
+                        <div class="radio">
+                            <label for="delete_all" class="text-danger">
+                                <input type="radio" name="delete_action" id="delete_all" value="all" onchange="toggleDeleteDays()">
+                                Delete all logs permanently
+                            </label>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-danger btn-sm" onclick="submitDeleteLogs()">Delete Logs</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 </div>
 
 {include file="sections/footer.tpl"}
 
-<script>
+<script>{literal}
 $(document).ready(function() {
     $('#datatable').DataTable({
-        "pagingType": "full_numbers",
-        "order": [[ 0, "desc" ]],
-        "pageLength": 25,
-        "responsive": true
+        pagingType: 'full_numbers',
+        order: [[0, 'desc']],
+        pageLength: 25
     });
 });
 
 function toggleDeleteDays() {
     var isOlder = document.getElementById('delete_older').checked;
-    var keepGroup = document.getElementById('keepDaysGroup');
-    var keepInput = document.getElementById('keep_days_input');
-    if (isOlder) {
-        keepGroup.style.opacity = '1';
-        keepInput.disabled = false;
-    } else {
-        keepGroup.style.opacity = '0.5';
-        keepInput.disabled = true;
-    }
+    document.getElementById('keep_days_input').disabled = !isOlder;
 }
 
 function submitDeleteLogs() {
     var isOlder = document.getElementById('delete_older').checked;
     var keepInput = document.getElementById('keep_days_input');
     var form = document.getElementById('deleteLogsForm');
-    
+
     if (isOlder) {
         var days = parseInt(keepInput.value, 10);
         if (isNaN(days) || days < 1) {
@@ -264,31 +190,26 @@ function submitDeleteLogs() {
             return;
         }
         form.submit();
-    } else {
-        var promptMsg = 'Are you sure you want to permanently delete ALL activity logs?';
-        if (typeof Swal !== 'undefined') {
-            Swal.fire({
-                title: 'Delete All Logs?',
-                text: 'This will permanently wipe all logs and cannot be undone.',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#dc2626',
-                cancelButtonColor: '#64748b',
-                confirmButtonText: 'Yes, Delete All'
-            }).then(function(result) {
-                if (result.isConfirmed) {
-                    keepInput.disabled = false;
-                    keepInput.value = '0';
-                    form.submit();
-                }
-            });
-        } else {
-            if (confirm(promptMsg)) {
-                keepInput.disabled = false;
-                keepInput.value = '0';
-                form.submit();
-            }
-        }
+        return;
+    }
+
+    var doDeleteAll = function() {
+        keepInput.disabled = false;
+        keepInput.value = '0';
+        form.submit();
+    };
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            title: 'Delete All Logs?',
+            text: 'This permanently deletes all activity logs.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Delete All'
+        }).then(function(result) {
+            if (result.isConfirmed) doDeleteAll();
+        });
+    } else if (confirm('Permanently delete ALL activity logs?')) {
+        doDeleteAll();
     }
 }
-</script>
+{/literal}</script>

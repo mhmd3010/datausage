@@ -1,308 +1,185 @@
 {include file="sections/header.tpl"}
 
-<style>
-table th {
-    text-transform: none !important;
-    font-weight: 600 !important;
-    white-space: nowrap !important;
-}
-</style>
+<div class="du-wrap">
+    {if $targetRouter}
+        {include file="data_usage/_nav.tpl" duTab="dashboard" duPageTitle="User: {$username} ({$targetRouter->name})" duBackUrl="{$_url}plugin/data_usage_admin&router={$targetRouter->id}"}
+    {else}
+        {include file="data_usage/_nav.tpl" duTab="dashboard" duPageTitle="User: {$username}" duBackUrl="{$_url}plugin/data_usage_admin"}
+    {/if}
 
-<div class="row" style="margin-bottom: 20px;">
-    <div class="col-md-12" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <div style="display: flex; align-items: center; gap: 12px;">
-            <a href="javascript:history.back()" class="btn btn-sm btn-default" style="font-weight: 600; border-radius: 6px;">
-                <i class="fa fa-arrow-left"></i> Back
-            </a>
-            <h3 class="data-usage-header-title" style="margin: 0; font-size: 22px; font-weight: 700; cursor: pointer;" title="Data Usage Engine">
-                <i class="fa fa-user text-primary"></i> User Details - {$username} {if $targetRouter}<small class="text-muted">({$targetRouter->name})</small>{/if}
-            </h3>
-        </div>
-        <div class="btn-group">
-            <a class="btn btn-primary btn-xs" href="{$_url}plugin/data_usage_admin">
-                <i class="fa fa-dashboard"></i> Dashboard
-            </a>
-            <a class="btn btn-warning btn-xs" href="{$_url}plugin/data_usage_scripts">
-                <i class="fa fa-cogs"></i> Settings
-            </a>
-            <a class="btn btn-info btn-xs" href="{$_url}plugin/data_usage_logs">
-                <i class="fa fa-list-alt"></i> Logs
-            </a>
-        </div>
-    </div>
-</div>
-
-<!-- Stat Cards: All-Time & Monthly Usage -->
-<div class="row" style="margin-bottom: 20px;">
-    <div class="col-sm-6 col-xs-12">
-        <div class="small-box bg-purple" style="border-radius: 8px; margin-bottom: 10px;">
-            <div class="inner" style="padding: 12px 16px 10px 16px;">
-                <h4 class="text-bold" style="font-size: large; margin: 0 0 2px 0;">{$allTimeBytesFmt}</h4>
-                <p style="margin: 0; font-size: 12px; opacity: 0.9;">All-Time Usage</p>
-            </div>
-            <a href="javascript:void(0)" class="small-box-footer" style="padding: 4px 16px; text-align: left; font-size: 11px; cursor: default;">
-                Total Tracked Data
-            </a>
-        </div>
-    </div>
-
-    <div class="col-sm-6 col-xs-12">
-        <div class="small-box bg-aqua" style="border-radius: 8px; margin-bottom: 10px; cursor: pointer;" data-toggle="modal" data-target="#dailyUsageModal">
-            <div class="inner" style="padding: 12px 16px 10px 16px;">
-                <h4 class="text-bold" style="font-size: large; margin: 0 0 2px 0;">{$monthlyBytesFmt}</h4>
-                <p style="margin: 0; font-size: 12px; opacity: 0.9;">{$currentMonthName}</p>
-            </div>
-            <a href="javascript:void(0)" class="small-box-footer" style="padding: 4px 16px; text-align: left; font-size: 11px;">
-                Daily Usage
-            </a>
-        </div>
-    </div>
-</div>
-
-<!-- Modal: Daily Usage Table -->
-<div class="modal fade" id="dailyUsageModal" tabindex="-1" role="dialog" aria-labelledby="dailyUsageModalLabel">
-    <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content" style="border-radius: 8px;">
-            <div class="modal-header">
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                <h4 class="modal-title" id="dailyUsageModalLabel" style="font-weight: 700;">
-                    Daily Usage (Last 30 Days) - {$username}
-                </h4>
-            </div>
-            <div class="modal-body" style="padding: 0;">
-                <div class="table-responsive" style="max-height: 450px; overflow-y: auto;">
-                    <table class="table table-bordered table-striped" style="margin-bottom: 0;">
-                        <thead>
-                            <tr>
-                                <th>Date</th>
-                                <th>Service</th>
-                                <th>Upload</th>
-                                <th>Download</th>
-                                <th>Total Usage</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {if count($dailySummary) == 0}
-                            <tr>
-                                <td colspan="5" class="text-center text-muted" style="padding: 20px;">No daily usage records available.</td>
-                            </tr>
-                            {else}
-                            {foreach $dailySummary as $d}
-                            <tr>
-                                <td>{$d['usage_date']}</td>
-                                <td>
-                                    {if $d['service'] == 'PPPoE'}
-                                    <span class="label label-primary">PPPoE</span>
-                                    {else}
-                                    <span class="label label-warning">Hotspot</span>
-                                    {/if}
-                                </td>
-                                <td>{$d['bytes_in_fmt']}</td>
-                                <td>{$d['bytes_out_fmt']}</td>
-                                <td><strong>{$d['total_bytes_fmt']}</strong></td>
-                            </tr>
-                            {/foreach}
-                            {/if}
-                        </tbody>
-                    </table>
+    <div class="row">
+        <div class="col-sm-6 col-xs-12">
+            <div class="small-box bg-purple">
+                <div class="inner">
+                    <h4 class="text-bold du-num">{$allTimeBytesFmt}</h4>
+                    <p>All-Time Usage</p>
                 </div>
+                <div class="icon"><i class="ion ion-stats-bars" aria-hidden="true"></i></div>
+                <span class="small-box-footer">Total Tracked Data</span>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-default btn-sm" data-dismiss="modal" style="font-weight: 600;">Close</button>
+        </div>
+        <div class="col-sm-6 col-xs-12">
+            <div class="small-box bg-aqua">
+                <div class="inner">
+                    <h4 class="text-bold du-num">{$monthlyBytesFmt}</h4>
+                    <p>{$currentMonthName}</p>
+                </div>
+                <div class="icon"><i class="ion ion-calendar" aria-hidden="true"></i></div>
+                <span class="small-box-footer">This Month</span>
             </div>
         </div>
     </div>
-</div>
 
-<!-- Detailed Session History -->
-<div class="row">
-    <div class="col-md-12">
-        <div class="panel panel-hovered mb20 panel-primary">
-            <div class="panel-heading" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                <span style="font-weight: 700;">Recent Sessions (Last 100)</span>
-                <div style="display: flex; align-items: center; gap: 6px;">
-                    {if !empty($routers) && count($routers) > 0}
-                    <button type="button" class="btn btn-xs btn-default" onclick="checkLiveStatus('{$username}', '{$userRouterId}', 'all', this)" style="font-weight: 600;">
-                        Check Live Status
-                    </button>
-                    <button type="button" class="btn btn-xs btn-info" onclick="openTrafficModal('{$username}', '{$userRouterId}', '{$userService}')" style="font-weight: 600;">
-                        Monitor Traffic
-                    </button>
-                    {/if}
-                    {if !empty($activeSessionId)}
-                    <button type="button" class="btn btn-xs btn-danger" onclick="disconnectUser('{$activeSessionId}', '{$activeRouterId}', '{$username}')" style="font-weight: 600;">
-                        <i class="fa fa-power-off"></i> Disconnect
-                    </button>
-                    {/if}
-                </div>
+    <div class="box box-primary">
+        <div class="box-header with-border">
+            <h3 class="box-title">Last 30 Days Usage</h3>
+        </div>
+        <div class="box-body">
+            <div class="du-chart-box">
+                <canvas id="du_7d_chart"></canvas>
             </div>
-            <div class="panel-body" style="padding: 15px;">
-                <div class="table-responsive">
-                    <table id="datatable" class="table table-bordered table-striped table-hover" style="margin-bottom: 0; width: 100%;">
-                        <thead>
+        </div>
+    </div>
+
+    <div class="box box-primary">
+        <div class="box-header with-border">
+            <h3 class="box-title">Recent Sessions (Last 100)</h3>
+            <div class="box-tools pull-right">
+                {if !empty($routers) && count($routers) > 0}
+                    <button type="button" class="btn btn-xs btn-default" onclick="checkLiveStatus('{$username|escape:'javascript'}', '{$userRouterId}', 'all', this)">
+                        <i class="fa fa-refresh" aria-hidden="true"></i> Check Live Status
+                    </button>
+                    <button type="button" id="du_user_traffic_btn" class="btn btn-xs btn-info"{if empty($activeSessionId)} disabled title="User is offline"{/if} onclick="openTrafficModal('{$username|escape:'javascript'}', '{$userRouterId}', '{$userService|escape:'javascript'}')">
+                        <i class="fa fa-line-chart" aria-hidden="true"></i> Monitor Traffic
+                    </button>
+                {/if}
+                {if !empty($activeSessionId)}
+                    <button type="button" class="btn btn-xs btn-danger" onclick="disconnectUser('{$activeSessionId|escape:'javascript'}', '{$activeRouterId}', '{$username|escape:'javascript'}')">
+                        <i class="fa fa-power-off" aria-hidden="true"></i> Disconnect
+                    </button>
+                {/if}
+            </div>
+        </div>
+        <div class="box-body">
+            <div class="table-responsive">
+                <table id="datatable" class="table table-bordered table-striped table-hover du-table" width="100%">
+                    <thead>
+                        <tr>
+                            <th>Session ID</th>
+                            <th>Service</th>
+                            <th>Router</th>
+                            <th>IP / MAC</th>
+                            <th>Status</th>
+                            <th>Start Time</th>
+                            <th>Closed Time</th>
+                            <th>Duration</th>
+                            <th>Upload</th>
+                            <th>Download</th>
+                            <th>Total</th>
+                            <th>Close Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {foreach $sessions as $s}
                             <tr>
-                                <th>Session ID</th>
-                                <th>Service</th>
-                                <th>Router</th>
-                                <th>IP / MAC Address</th>
-                                <th>Status</th>
-                                <th>Start Time</th>
-                                <th>Closed Time</th>
-                                <th>Duration</th>
-                                <th>Upload</th>
-                                <th>Download</th>
-                                <th>Total Usage</th>
-                                <th>Close Reason</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {if count($sessions) == 0}
-                            <tr>
-                                <td colspan="12" class="text-center text-muted" style="padding: 25px;">
-                                    No session history found for this user.
-                                </td>
-                            </tr>
-                            {else}
-                            {foreach $sessions as $s}
-                            <tr>
-                                <td><span style="font-family: monospace; font-size: 11px;">{$s['session_id']}</span></td>
+                                <td class="du-mono">{$s['session_id']|escape}</td>
                                 <td>
                                     {if $s['service'] == 'PPPoE'}
-                                    <span class="label label-primary">PPPoE</span>
+                                        <span class="label label-primary">PPPoE</span>
                                     {else}
-                                    <span class="label label-warning">Hotspot</span>
+                                        <span class="label label-warning">{$s['service']|escape}</span>
                                     {/if}
                                 </td>
-                                <td>{$s['router_name']}</td>
+                                <td>{$s['router_name']|escape}</td>
                                 <td class="col-ip-mac">
-                                    <span style="font-family: monospace; font-size: 11px;">{$s['ip_address']}</span>
+                                    <span class="du-mono">{$s['ip_address']|escape}</span>
                                     {if !empty($s['mac_address'])}
-                                    <br><span class="text-muted" style="font-family: monospace; font-size: 11px;">{$s['mac_address']}</span>
+                                        <br><small class="text-muted du-mono">{$s['mac_address']|escape}</small>
                                     {/if}
                                 </td>
                                 <td class="col-status">
                                     {if $s['status'] == 'active'}
-                                    <span class="label label-success">Online</span>
+                                        <span class="label label-success">Online</span>
                                     {else}
-                                    <span class="label label-default">Closed</span>
+                                        <span class="label label-default">Closed</span>
                                     {/if}
                                 </td>
-                                <td data-sort="{$s['start_time']}"><small>{$s['start_time']}</small></td>
-                                <td data-sort="{$s['closed_time']|default:''}"><small>{$s['closed_time']|default:'-'}</small></td>
-                                <td class="col-duration">{$s['duration_fmt']}</td>
-                                <td class="col-upload" data-sort="{$s['bytes_in']}"><span class="text-info">{$s['bytes_in_fmt']}</span></td>
-                                <td class="col-download" data-sort="{$s['bytes_out']}"><span class="text-success">{$s['bytes_out_fmt']}</span></td>
-                                <td class="col-total" data-sort="{$s['total_bytes']}"><strong>{$s['total_bytes_fmt']}</strong></td>
+                                <td class="du-num" data-sort="{$s['start_time']|escape}">{$s['start_time']|escape}</td>
+                                <td class="du-num" data-sort="{$s['closed_time']|default:''|escape}">{$s['closed_time']|default:'-'|escape}</td>
+                                <td class="col-duration du-num">{$s['duration_fmt']|escape}</td>
+                                <td class="col-upload du-num" data-sort="{$s['bytes_in']}"><span class="text-info">{$s['bytes_in_fmt']|escape}</span></td>
+                                <td class="col-download du-num" data-sort="{$s['bytes_out']}"><span class="text-success">{$s['bytes_out_fmt']|escape}</span></td>
+                                <td class="col-total du-num" data-sort="{$s['total_bytes']}"><strong>{$s['total_bytes_fmt']|escape}</strong></td>
                                 <td class="col-reason">
                                     {if !empty($s['close_reason'])}
-                                    <span class="label label-danger">{$s['close_reason']}</span>
+                                        <span class="label label-danger">{$s['close_reason']|escape}</span>
                                     {else}
-                                    <span class="text-muted">-</span>
+                                        <span class="text-muted">-</span>
                                     {/if}
                                 </td>
                             </tr>
-                            {/foreach}
-                            {/if}
-                        </tbody>
-                    </table>
-                </div>
+                        {foreachelse}
+                            <tr>
+                                <td colspan="12" class="text-center text-muted">No session history found for this user.</td>
+                            </tr>
+                        {/foreach}
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
-</div>
 
-<!-- Hidden Disconnect Form -->
-<form id="disconnectForm" method="POST" action="{$_url}plugin/data_usage_disconnect" style="display: none;">
-    <input type="hidden" name="csrf_token" value="{$csrf_token}">
-    <input type="hidden" name="session_id" id="dc_session_id">
-    <input type="hidden" name="router_id" id="dc_router_id">
-    <input type="hidden" name="username" id="dc_username">
-    <input type="hidden" name="redirect_to" value="user">
-</form>
+    <form id="disconnectForm" method="POST" action="{$_url}plugin/data_usage_disconnect" style="display:none;">
+        <input type="hidden" name="csrf_token" value="{$csrf_token}">
+        <input type="hidden" name="session_id" id="dc_session_id">
+        <input type="hidden" name="router_id" id="dc_router_id">
+        <input type="hidden" name="username" id="dc_username">
+        <input type="hidden" name="redirect_to" value="user">
+    </form>
 
-<!-- Traffic Monitor Modal -->
-<div class="modal fade" id="trafficModal" tabindex="-1" role="dialog">
-    <div class="modal-dialog modal-lg" role="document" style="max-width: 680px; margin: 30px auto;">
-        <div class="modal-content">
-            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
-                <h4 class="modal-title" style="margin: 0; font-size: 15px; font-weight: 700; text-align: left;">
-                    Live Traffic - <span id="tm_username">{$username}</span>
-                </h4>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <select id="tm_window_select" class="form-control input-sm" onchange="setTrafficWindow(this.value)" style="width: auto; height: 26px; padding: 2px 6px; font-size: 11px;">
-                        <option value="30">30 pts</option>
-                        <option value="60">60 pts</option>
-                        <option value="120">120 pts</option>
-                        <option value="200" selected>200 pts</option>
-                    </select>
-                    <span id="tm_status_badge" class="label label-success" style="font-size: 11px; padding: 4px 8px; border-radius: 3px;">
-                        Live
-                    </span>
+    <div class="modal fade" id="trafficModal" tabindex="-1" role="dialog" aria-labelledby="trafficModalLabel">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                    <h4 class="modal-title" id="trafficModalLabel">
+                        Live Traffic &ndash; <span id="tm_username">{$username|escape}</span>
+                        <span id="tm_status_badge" class="label label-success">Live</span>
+                    </h4>
                 </div>
-            </div>
-            <div class="modal-body" style="padding: 16px;">
-                <div id="tm_error_msg" class="alert alert-warning" style="display: none; padding: 6px 10px; margin-bottom: 10px; font-size: 12px;"></div>
-                <!-- Chart.js Graph Canvas -->
-                <div class="panel panel-default" style="margin-bottom: 14px;">
-                    <div class="panel-body" style="padding: 12px 14px;">
-                        <div style="position: relative; height: 190px; width: 100%;">
-                            <canvas id="tm_chart_canvas"></canvas>
+                <div class="modal-body">
+                    <div id="tm_error_msg" class="alert alert-warning" style="display:none;"></div>
+                    <div class="form-inline" style="margin-bottom:8px;">
+                        <label for="tm_window_select">Window:</label>
+                        <select id="tm_window_select" class="form-control input-sm" onchange="setTrafficWindow(this.value)">
+                            <option value="30">30 pts</option>
+                            <option value="60">60 pts</option>
+                            <option value="120">120 pts</option>
+                            <option value="200" selected>200 pts</option>
+                        </select>
+                        <span class="pull-right du-num">
+                            <span id="tm_leg_dl" role="button" tabindex="0" onclick="duToggleSeries('dl')" style="cursor:pointer;"><span style="display:inline-block;width:10px;height:2px;background:#2563eb;vertical-align:middle;margin-right:4px;"></span>Download <strong id="tm_download_rate">0 bps</strong></span>
+                            &nbsp;&nbsp;
+                            <span id="tm_leg_ul" role="button" tabindex="0" onclick="duToggleSeries('ul')" style="cursor:pointer;"><span style="display:inline-block;width:10px;height:2px;background:#16a34a;vertical-align:middle;margin-right:4px;"></span>Upload <strong id="tm_upload_rate">0 bps</strong></span>
+                        </span>
+                    </div>
+                    <div id="tm_svg_plot" style="position:relative;width:100%;height:190px;touch-action:none;"></div>
+                    <div class="row" style="margin-top:8px;">
+                        <div class="col-sm-6 col-xs-12">
+                            <small class="text-muted du-num" id="tm_download_stats">Download — Min: 0 bps | Avg: 0 bps | Max: 0 bps</small>
+                        </div>
+                        <div class="col-sm-6 col-xs-12 text-right">
+                            <small class="text-muted du-num" id="tm_upload_stats">Upload — Min: 0 bps | Avg: 0 bps | Max: 0 bps</small>
                         </div>
                     </div>
                 </div>
-
-                <!-- Bottom Stats Cards -->
-                <div class="row" style="margin-bottom: 0;">
-                    <div class="col-sm-6 col-xs-12" style="margin-bottom: 10px;">
-                        <div class="panel panel-primary" style="margin-bottom: 0;">
-                            <div class="panel-body" style="padding: 12px 15px;">
-                                <div class="text-primary" style="font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;">
-                                    Download
-                                </div>
-                                <div style="margin-top: 4px; display: flex; align-items: baseline; gap: 6px;">
-                                    <span id="tm_download_rate" class="text-primary" style="font-size: 20px; font-weight: 700;">0 bps</span>
-                                    <span id="tm_download_state" class="text-muted" style="font-size: 12px;">(Live)</span>
-                                </div>
-                                <div id="tm_download_stats" class="text-muted" style="font-size: 11px; margin-top: 4px; line-height: 1.3;">
-                                    Min: 0 bps | Avg: 0 bps | Max: 0 bps
-                                </div>
-                            </div>
-                        </div>
+                <div class="modal-footer">
+                    <div class="pull-left">
+                        <button type="button" id="tm_pause_btn" class="btn btn-sm btn-warning" onclick="toggleTrafficPause()">Pause</button>
+                        <button type="button" class="btn btn-sm btn-default" onclick="clearTrafficChart()">Clear</button>
                     </div>
-                    <div class="col-sm-6 col-xs-12" style="margin-bottom: 10px;">
-                        <div class="panel panel-warning" style="margin-bottom: 0;">
-                            <div class="panel-body" style="padding: 12px 15px;">
-                                <div class="text-warning" style="font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;">
-                                    Upload
-                                </div>
-                                <div style="margin-top: 4px; display: flex; align-items: baseline; gap: 6px;">
-                                    <span id="tm_upload_rate" class="text-warning" style="font-size: 20px; font-weight: 700;">0 bps</span>
-                                    <span id="tm_upload_state" class="text-muted" style="font-size: 12px;">(Live)</span>
-                                </div>
-                                <div id="tm_upload_stats" class="text-muted" style="font-size: 11px; margin-top: 4px; line-height: 1.3;">
-                                    Min: 0 bps | Avg: 0 bps | Max: 0 bps
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
-                <div>
-                    <button type="button" id="tm_pause_btn" class="btn btn-sm btn-warning" onclick="toggleTrafficPause()" style="font-weight: 600;">
-                        Pause
-                    </button>
-                    <button type="button" class="btn btn-sm btn-default" onclick="clearTrafficChart()" style="font-weight: 600;">
-                        Clear
-                    </button>
-                </div>
-                <div>
-                    <button type="button" id="tm_resume_btn" class="btn btn-sm btn-primary" onclick="restartTrafficPolling()" style="font-weight: 600;">
-                        Restart Stream
-                    </button>
-                    <button type="button" class="btn btn-sm btn-default" data-dismiss="modal" style="font-weight: 600;">
-                        Close
-                    </button>
+                    <button type="button" id="tm_resume_btn" class="btn btn-sm btn-primary" onclick="restartTrafficPolling()">Restart Stream</button>
+                    <button type="button" class="btn btn-sm btn-default" data-dismiss="modal">Close</button>
                 </div>
             </div>
         </div>
@@ -312,11 +189,85 @@ table th {
 {include file="sections/footer.tpl"}
 
 <script>
+var duUserUrls = {
+    liveStatus: '{$_url}plugin/data_usage_live_status',
+    liveTraffic: '{$_url}plugin/data_usage_live_traffic'
+};
+var tmPollMs = parseInt('{$trafficPollMs|default:1000}', 10) || 1000;
+var du7dData = {$chart7Json};
+{literal}
+function duThemeColors() {
+    var probe = function(cls, fallback) {
+        var el = document.createElement('span');
+        el.className = cls;
+        el.style.display = 'none';
+        document.body.appendChild(el);
+        var c = window.getComputedStyle(el).backgroundColor || fallback;
+        el.remove();
+        return c;
+    };
+    var toAlpha = function(rgb, alpha) {
+        var m = rgb.match(/\d+/g);
+        if (m && m.length >= 3) {
+            return 'rgba(' + m[0] + ',' + m[1] + ',' + m[2] + ',' + alpha + ')';
+        }
+        return rgb;
+    };
+    var down = probe('bg-aqua', '#00c0ef');
+    var up = probe('bg-yellow', '#f39c12');
+    return { down: down, downFill: toAlpha(down, 0.14), up: up, upFill: toAlpha(up, 0.14) };
+}
+
+function init7dChart() {
+    var canvas = document.getElementById('du_7d_chart');
+    if (!canvas || !du7dData || typeof Chart === 'undefined') return;
+    var c = duThemeColors();
+    var readout = document.getElementById('du_7d_readout');
+    new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: du7dData.labels,
+            datasets: [
+                { label: 'Download', data: du7dData.download, backgroundColor: '#2563eb', borderWidth: 0 },
+                { label: 'Upload', data: du7dData.upload, backgroundColor: '#16a34a', borderWidth: 0 }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                tooltip: {
+                    enabled: true,
+                    callbacks: {
+                        label: function(ctx) {
+                            var v = ctx.raw || 0;
+                            return ctx.dataset.label + ': ' + (v >= 1024 ? (v / 1024).toFixed(2) + ' GB' : v.toFixed(1) + ' MB');
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { stacked: true, afterFit: function(axis) { axis.height = 24; }, grid: { display: false }, ticks: { maxRotation: 0, minRotation: 0, autoSkip: true, maxTicksLimit: 8 } },
+                y: {
+                    stacked: true,
+                    beginAtZero: true,
+                    afterFit: function(axis) { axis.width = 64; },
+                    grid: { color: 'rgba(128,128,128,0.15)' },
+                    ticks: { maxTicksLimit: 4, callback: function(v) { return v >= 1024 ? (v / 1024).toFixed(1) + ' GB' : v + ' MB'; } }
+                }
+            }
+        }
+    });
+}
+
 $(document).ready(function() {
     $('#datatable').DataTable({
-        "pagingType": "full_numbers",
-        "order": [[ 5, "desc" ]]
+        pagingType: 'full_numbers',
+        order: [[5, 'desc']]
     });
+
+    init7dChart();
 
     $('#trafficModal').on('hidden.bs.modal', function () {
         closeTrafficModal();
@@ -324,81 +275,80 @@ $(document).ready(function() {
 });
 
 function disconnectUser(sessionId, routerId, username) {
+    var submit = function() {
+        document.getElementById('dc_session_id').value = sessionId;
+        document.getElementById('dc_router_id').value = routerId;
+        document.getElementById('dc_username').value = username;
+        document.getElementById('disconnectForm').submit();
+    };
+    if (typeof Swal === 'undefined') {
+        if (confirm('Disconnect active session for "' + username + '"?')) submit();
+        return;
+    }
     Swal.fire({
         title: 'Disconnect User?',
-        text: 'Are you sure you want to disconnect active session for "' + username + '"?',
+        text: 'Disconnect active session for "' + username + '"?',
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#d33',
-        cancelButtonColor: '#64748b',
-        confirmButtonText: 'Yes, Disconnect'
+        confirmButtonText: 'Disconnect'
     }).then(function(result) {
-        if (result.isConfirmed) {
-            document.getElementById('dc_session_id').value = sessionId;
-            document.getElementById('dc_router_id').value = routerId;
-            document.getElementById('dc_username').value = username;
-            document.getElementById('disconnectForm').submit();
-        }
+        if (result.isConfirmed) submit();
     });
 }
 
 function checkLiveStatus(username, routerId, service, btn) {
     var $btn = $(btn);
     var origHtml = $btn.html();
-    $btn.html('<i class="fa fa-spinner fa-spin"></i> Refreshing...').prop('disabled', true);
+    $btn.html('<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Refreshing...').prop('disabled', true);
 
     $.ajax({
-        url: '{$_url}plugin/data_usage_live_status',
+        url: duUserUrls.liveStatus,
         type: 'POST',
-        data: {
-            username: username,
-            router_id: routerId,
-            service: service
-        },
+        data: { username: username, router_id: routerId, service: service },
         dataType: 'json',
         success: function(res) {
             $btn.html(origHtml).prop('disabled', false);
-            if (res.status === 'success') {
-                var $activeRow = $('tr:has(.label-success)');
-                if ($activeRow.length && res.online) {
-                    var ipMacHtml = '<span style="font-family: monospace; font-size: 11px;">' + (res.ip || '-') + '</span>';
-                    if (res.mac) {
-                        ipMacHtml += '<br><span class="text-muted" style="font-family: monospace; font-size: 11px;">' + res.mac + '</span>';
-                    }
-                    $activeRow.find('.col-ip-mac').html(ipMacHtml);
-                    $activeRow.find('.col-duration').text(res.uptime || '-');
-                    $activeRow.find('.col-upload').html('<span class="text-info">' + res.upload + '</span>');
-                    $activeRow.find('.col-download').html('<span class="text-success">' + res.download + '</span>');
-                    $activeRow.find('.col-total').html('<strong>' + res.total + '</strong>');
-
-                    // Flash subtle green highlight on the row
-                    $activeRow.css({ 'background-color': '#d1fae5', 'transition': 'background-color 0.3s ease' });
-                    setTimeout(function() {
-                        $activeRow.css({ 'background-color': '', 'transition': 'background-color 1s ease' });
-                    }, 1000);
-                } else if ($activeRow.length && !res.online) {
-                    $activeRow.find('.col-status').html('<span class="label label-default">Closed</span>');
-                    $activeRow.find('.col-reason').html('<span class="label label-danger">' + (res.last_disconnect_reason || 'Offline') + '</span>');
-                    $activeRow.css({ 'background-color': '#fee2e2', 'transition': 'background-color 0.3s ease' });
-                    setTimeout(function() {
-                        $activeRow.css({ 'background-color': '', 'transition': 'background-color 1s ease' });
-                    }, 1500);
-                } else {
-                    location.reload();
+            if (res.status !== 'success') {
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({ icon: 'error', title: 'Status Check', text: res.message || 'Failed to query live status' });
                 }
+                return;
+            }
+            var tBtn = document.getElementById('du_user_traffic_btn');
+            if (tBtn) {
+                tBtn.disabled = !res.online;
+                tBtn.title = res.online ? '' : 'User is offline';
+            }
+            var $activeRow = $('#datatable tbody tr:has(.label-success)');
+            if ($activeRow.length && res.online) {
+                var ipMacHtml = '<span class="du-mono">' + (res.ip || '-') + '</span>';
+                if (res.mac) {
+                    ipMacHtml += '<br><small class="text-muted du-mono">' + res.mac + '</small>';
+                }
+                $activeRow.find('.col-ip-mac').html(ipMacHtml);
+                $activeRow.find('.col-duration').text(res.uptime || '-');
+                $activeRow.find('.col-upload').html('<span class="text-info du-num">' + res.upload + '</span>');
+                $activeRow.find('.col-download').html('<span class="text-success du-num">' + res.download + '</span>');
+                $activeRow.find('.col-total').html('<strong class="du-num">' + res.total + '</strong>');
+                $activeRow.addClass('success');
+                setTimeout(function() { $activeRow.removeClass('success'); }, 1200);
+            } else if ($activeRow.length && !res.online) {
+                $activeRow.find('.col-status').html('<span class="label label-default">Closed</span>');
+                $activeRow.find('.col-reason').html('<span class="label label-danger">' + (res.last_disconnect_reason || 'Offline') + '</span>');
+                $activeRow.addClass('warning');
+                setTimeout(function() { $activeRow.removeClass('warning'); }, 1200);
             } else {
-                Swal.fire({ icon: 'error', title: 'Status Check', text: res.message || 'Failed to query live status' });
+                location.reload();
             }
         },
         error: function() {
             $btn.html(origHtml).prop('disabled', false);
-            Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Connection error while querying router API.' });
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Failed to query router API.' });
+            }
         }
     });
 }
-
-// ── Live Traffic Monitoring Engine (Chart.js + Configurable Chained Polling) ──
-var tmPollMs = parseInt('{$trafficPollMs|default:200}') || 200;
 
 var tmState = {
     isOpen: false,
@@ -413,8 +363,25 @@ var tmState = {
     downloadHistory: [],
     uploadHistory: [],
     timeLabels: [],
-    maxPoints: 200
+    maxPoints: 200,
+    showDl: true,
+    showUl: true
 };
+
+function duToggleSeries(key) {
+    if (key === 'dl') {
+        if (tmState.showDl && !tmState.showUl) return;
+        tmState.showDl = !tmState.showDl;
+    } else if (key === 'ul') {
+        if (tmState.showUl && !tmState.showDl) return;
+        tmState.showUl = !tmState.showUl;
+    }
+    var ld = document.getElementById('tm_leg_dl');
+    var lu = document.getElementById('tm_leg_ul');
+    if (ld) { ld.style.opacity = tmState.showDl ? '1' : '0.4'; ld.style.textDecoration = tmState.showDl ? 'none' : 'line-through'; }
+    if (lu) { lu.style.opacity = tmState.showUl ? '1' : '0.4'; lu.style.textDecoration = tmState.showUl ? 'none' : 'line-through'; }
+    updateChartData();
+}
 
 function openTrafficModal(username, routerId, service) {
     tmState.username = username;
@@ -432,14 +399,11 @@ function openTrafficModal(username, routerId, service) {
     $('#tm_pause_btn').text('Pause').removeClass('btn-success').addClass('btn-warning');
     $('#tm_download_rate').text('0 bps');
     $('#tm_upload_rate').text('0 bps');
-    $('#tm_download_state').text('(Live)');
-    $('#tm_upload_state').text('(Live)');
     $('#tm_download_stats').text('Min: 0 bps | Avg: 0 bps | Max: 0 bps');
     $('#tm_upload_stats').text('Min: 0 bps | Avg: 0 bps | Max: 0 bps');
-    $('#tm_status_badge').removeClass('label-default label-warning label-danger').addClass('label-success').text('Live');
+    setTrafficStatusUI(true);
 
     $('#trafficModal').modal('show');
-
     setTimeout(function() {
         initChartJs();
         restartTrafficPolling();
@@ -454,8 +418,7 @@ function closeTrafficModal() {
 }
 
 function setTrafficWindow(pts) {
-    var val = parseInt(pts, 10) || 200;
-    tmState.maxPoints = val;
+    tmState.maxPoints = parseInt(pts, 10) || 200;
     while (tmState.downloadHistory.length > tmState.maxPoints) {
         tmState.downloadHistory.shift();
         tmState.uploadHistory.shift();
@@ -471,9 +434,7 @@ function toggleTrafficPause() {
     if (tmState.isPaused) {
         clearTimeout(tmState.pollTimeout);
         $('#tm_pause_btn').text('Resume').removeClass('btn-warning').addClass('btn-success');
-        $('#tm_status_badge').removeClass('label-success label-danger').addClass('label-warning').text('Paused');
-        $('#tm_download_state').text('(Paused)');
-        $('#tm_upload_state').text('(Paused)');
+        setTrafficStatusUI(false, 'Paused', 'label-warning');
     } else {
         $('#tm_pause_btn').text('Pause').removeClass('btn-success').addClass('btn-warning');
         if (Date.now() >= tmState.endTime) {
@@ -500,12 +461,10 @@ function restartTrafficPolling() {
     tmState.isOpen = true;
     tmState.isPaused = false;
     tmState.isFetching = false;
-    tmState.endTime = Date.now() + 15000; // 15-second background limit
+    tmState.endTime = Date.now() + 15000;
     $('#tm_error_msg').hide().text('');
     $('#tm_pause_btn').text('Pause').removeClass('btn-success').addClass('btn-warning');
     setTrafficStatusUI(true);
-
-    // Start chained polling
     pollTrafficChained();
 }
 
@@ -516,13 +475,13 @@ function setTrafficStatusUI(isActive, labelText, badgeClass) {
         badge.addClass('label-success').text('Live');
         $('#tm_download_state').text('(Live)');
         $('#tm_upload_state').text('(Live)');
-        $('#tm_resume_btn').removeClass('btn-success').addClass('btn-primary').text('Restart Stream');
+        $('#tm_resume_btn').removeClass('btn-success').addClass('btn-primary');
     } else {
         var text = labelText || 'Stopped';
         badge.addClass(badgeClass || 'label-default').text(text);
         $('#tm_download_state').text('(' + text + ')');
         $('#tm_upload_state').text('(' + text + ')');
-        $('#tm_resume_btn').removeClass('btn-primary').addClass('btn-success').text('Restart Stream');
+        $('#tm_resume_btn').removeClass('btn-primary').addClass('btn-success');
     }
 }
 
@@ -533,49 +492,45 @@ function pollTrafficChained() {
         return;
     }
     if (tmState.isFetching) return;
-
     tmState.isFetching = true;
 
     $.ajax({
-        url: '{$_url}plugin/data_usage_live_traffic',
+        url: duUserUrls.liveTraffic,
         type: 'GET',
-        data: {
-            router_id: tmState.routerId,
-            username: tmState.username,
-            service: tmState.service
-        },
+        data: { router_id: tmState.routerId, username: tmState.username, service: tmState.service },
         dataType: 'json',
         success: function(res) {
             if (!tmState.isOpen || tmState.isPaused) return;
             if (res.status === 'success') {
-                $('#tm_error_msg').hide().text('');
-                if (res.poll_ms) {
-                    tmPollMs = parseInt(res.poll_ms) || tmPollMs;
+                if (!res.online) {
+                    $('#tm_error_msg').text('User is offline.').show();
+                    setTrafficStatusUI(false, 'Offline', 'label-danger');
+                    tmState.endTime = 0;
+                    var tBtn = document.getElementById('du_user_traffic_btn');
+                    if (tBtn) {
+                        tBtn.disabled = true;
+                        tBtn.title = 'User is offline';
+                    }
+                    return;
                 }
+                $('#tm_error_msg').hide().text('');
+                if (res.poll_ms) tmPollMs = parseInt(res.poll_ms, 10) || tmPollMs;
                 var downBps = parseFloat(res.download_bps) || 0;
                 var upBps = parseFloat(res.upload_bps) || 0;
-
                 $('#tm_download_rate').text(res.download_fmt || '0 bps');
                 $('#tm_upload_rate').text(res.upload_fmt || '0 bps');
-
-                var now = new Date();
-                var timeStr = now.toLocaleTimeString([], { hour12: false });
-
                 tmState.downloadHistory.push(downBps);
                 tmState.uploadHistory.push(upBps);
-                tmState.timeLabels.push(timeStr);
-
+                tmState.timeLabels.push(new Date().toLocaleTimeString([], { hour12: false }));
                 while (tmState.downloadHistory.length > tmState.maxPoints) {
                     tmState.downloadHistory.shift();
                     tmState.uploadHistory.shift();
                     tmState.timeLabels.shift();
                 }
-
                 updateStatsSummary();
                 updateChartData();
             } else {
-                var msg = (res && res.message) ? res.message : 'User offline or router unreachable.';
-                $('#tm_error_msg').text(msg).show();
+                $('#tm_error_msg').text((res && res.message) || 'User offline or router unreachable.').show();
                 setTrafficStatusUI(false, 'Offline', 'label-danger');
                 tmState.endTime = 0;
             }
@@ -598,160 +553,142 @@ function pollTrafficChained() {
 
 function updateStatsSummary() {
     if (!tmState.downloadHistory.length) return;
-
-    var dMin = Infinity, dMax = 0, dSum = 0;
-    var uMin = Infinity, uMax = 0, uSum = 0;
-
+    var dMin = Infinity, dMax = 0, dSum = 0, uMin = Infinity, uMax = 0, uSum = 0;
     for (var i = 0; i < tmState.downloadHistory.length; i++) {
-        var d = tmState.downloadHistory[i];
+        var d = tmState.downloadHistory[i], u = tmState.uploadHistory[i];
         if (d < dMin) dMin = d;
         if (d > dMax) dMax = d;
         dSum += d;
-
-        var u = tmState.uploadHistory[i];
         if (u < uMin) uMin = u;
         if (u > uMax) uMax = u;
         uSum += u;
     }
+    var n = tmState.downloadHistory.length;
+    $('#tm_download_stats').text('Min: ' + formatBpsJs(dMin === Infinity ? 0 : dMin) + ' | Avg: ' + formatBpsJs(dSum / n) + ' | Max: ' + formatBpsJs(dMax));
+    $('#tm_upload_stats').text('Min: ' + formatBpsJs(uMin === Infinity ? 0 : uMin) + ' | Avg: ' + formatBpsJs(uSum / n) + ' | Max: ' + formatBpsJs(uMax));
+}
 
-    var count = tmState.downloadHistory.length;
-    var dAvg = dSum / count;
-    var uAvg = uSum / count;
-    if (dMin === Infinity) dMin = 0;
-    if (uMin === Infinity) uMin = 0;
+function duNiceMax(v) {
+    if (!v || v <= 0) return 1000;
+    var p = Math.pow(10, Math.floor(Math.log10(v)));
+    var n = v / p;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+}
 
-    $('#tm_download_stats').text('Min: ' + formatBpsJs(dMin) + ' | Avg: ' + formatBpsJs(dAvg) + ' | Max: ' + formatBpsJs(dMax));
-    $('#tm_upload_stats').text('Min: ' + formatBpsJs(uMin) + ' | Avg: ' + formatBpsJs(uAvg) + ' | Max: ' + formatBpsJs(uMax));
+function duWindowLabel(maxPts, pollMs) {
+    var secs = Math.round((maxPts * (pollMs || 1000)) / 1000);
+    if (secs >= 60) return Math.round(secs / 60) + ' min ago';
+    return secs + 's ago';
+}
+
+function duRenderSvgChart(container, labels, dlArr, ulArr, heightPx, maxPts, pollMs, showDl, showUl) {
+    if (!container) return;
+    if (showDl === undefined) showDl = true;
+    if (showUl === undefined) showUl = true;
+    var W = Math.max(240, container.clientWidth || 560);
+    var H = heightPx || 190;
+    var padL = 62, padR = 10, padT = 10, padB = 22;
+    var plotW = W - padL - padR, plotH = H - padT - padB;
+    var n = dlArr.length;
+    var slots = Math.max(2, maxPts || 60);
+    var maxVal = 0;
+    for (var i = 0; i < n; i++) {
+        if (showDl && dlArr[i] > maxVal) maxVal = dlArr[i];
+        if (showUl && ulArr[i] > maxVal) maxVal = ulArr[i];
+    }
+    var top = duNiceMax(maxVal);
+    var X = function(idx) {
+        var slot = Math.max(0, slots - n + idx);
+        return padL + (slot / (slots - 1)) * plotW;
+    };
+    var Y = function(v) { return padT + plotH - (Math.min(top, Math.max(0, v)) / top) * plotH; };
+
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" style="display:block;overflow:visible;">';
+    [0, 0.5, 1].forEach(function(f) {
+        var y = Y(top * f).toFixed(1);
+        svg += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y + '" y2="' + y + '" stroke="rgba(128,128,128,0.22)" stroke-width="1"></line>';
+        svg += '<text x="' + (padL - 8) + '" y="' + (parseFloat(y) + 4) + '" text-anchor="end" fill="currentColor" opacity="0.65" font-size="11">' + formatBpsJs(top * f) + '</text>';
+    });
+    svg += '<text x="' + padL + '" y="' + (H - 4) + '" text-anchor="start" fill="currentColor" opacity="0.65" font-size="11">' + duWindowLabel(slots, pollMs) + '</text>';
+    svg += '<text x="' + (W - padR) + '" y="' + (H - 4) + '" text-anchor="end" fill="currentColor" opacity="0.65" font-size="11">now</text>';
+    var drawLine = function(arr, color) {
+        if (arr.length === 0) return '';
+        if (arr.length === 1) return '<circle cx="' + X(0).toFixed(1) + '" cy="' + Y(arr[0]).toFixed(1) + '" r="3" fill="' + color + '"></circle>';
+        var d = '';
+        for (var j = 0; j < arr.length; j++) {
+            d += (j === 0 ? 'M' : 'L') + X(j).toFixed(1) + ' ' + Y(arr[j]).toFixed(1) + ' ';
+        }
+        return '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>';
+    };
+    if (showDl) svg += drawLine(dlArr, '#2563eb');
+    if (showUl) svg += drawLine(ulArr, '#16a34a');
+    svg += '<line class="du-cross" x1="0" x2="0" y1="' + padT + '" y2="' + (H - padB) + '" stroke="rgba(128,128,128,0.55)" stroke-width="1" style="display:none;"></line>';
+    svg += '<circle class="du-dot-dl" cx="0" cy="0" r="4" fill="#2563eb" style="display:none;"></circle>';
+    svg += '<circle class="du-dot-ul" cx="0" cy="0" r="4" fill="#16a34a" style="display:none;"></circle>';
+    svg += '</svg>';
+    svg += '<div class="popover du-tip" style="display:none;position:absolute;top:6px;pointer-events:none;z-index:10;padding:6px 10px;min-width:130px;font-size:12px;"></div>';
+    container.innerHTML = svg;
+
+    var cross = container.querySelector('.du-cross');
+    var dotDl = container.querySelector('.du-dot-dl');
+    var dotUl = container.querySelector('.du-dot-ul');
+    var tip = container.querySelector('.du-tip');
+    var move = function(e) {
+        if (n === 0) return;
+        var rect = container.getBoundingClientRect();
+        var clientX = e.clientX !== undefined ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
+        var relX = Math.max(padL, Math.min(W - padR, (clientX - rect.left) * (W / rect.width)));
+        var firstX = X(0);
+        if (relX < firstX - 6) {
+            cross.style.display = 'none';
+            dotDl.style.display = 'none';
+            dotUl.style.display = 'none';
+            tip.style.display = 'none';
+            return;
+        }
+        var frac = (W - padR - firstX) > 0 ? Math.max(0, Math.min(1, (relX - firstX) / (W - padR - firstX))) : 1;
+        var idx = n <= 1 ? 0 : Math.round(frac * (n - 1));
+        var cx = X(idx);
+        cross.setAttribute('x1', cx);
+        cross.setAttribute('x2', cx);
+        cross.style.display = '';
+        if (showDl) {
+            dotDl.setAttribute('cx', cx);
+            dotDl.setAttribute('cy', Y(dlArr[idx]));
+            dotDl.style.display = '';
+        } else { dotDl.style.display = 'none'; }
+        if (showUl) {
+            dotUl.setAttribute('cx', cx);
+            dotUl.setAttribute('cy', Y(ulArr[idx]));
+            dotUl.style.display = '';
+        } else { dotUl.style.display = 'none'; }
+        var tipHtml = '<div class="text-muted du-num" style="margin-bottom:3px;">' + (labels[idx] || '') + '</div>';
+        if (showDl) tipHtml += '<div class="du-num"><span style="display:inline-block;width:9px;height:2px;background:#2563eb;vertical-align:middle;margin-right:5px;"></span>Down <strong>' + formatBpsJs(dlArr[idx]) + '</strong></div>';
+        if (showUl) tipHtml += '<div class="du-num"><span style="display:inline-block;width:9px;height:2px;background:#16a34a;vertical-align:middle;margin-right:5px;"></span>Up <strong>' + formatBpsJs(ulArr[idx]) + '</strong></div>';
+        tip.innerHTML = tipHtml;
+        tip.style.display = 'block';
+        var pxX = (cx / W) * rect.width;
+        var tw = tip.offsetWidth || 140;
+        var leftPos = (pxX + 12 + tw > rect.width) ? Math.max(4, pxX - 12 - tw) : (pxX + 12);
+        tip.style.left = leftPos + 'px';
+    };
+    var leave = function() {
+        cross.style.display = 'none';
+        dotDl.style.display = 'none';
+        dotUl.style.display = 'none';
+        tip.style.display = 'none';
+    };
+    container.onpointermove = move;
+    container.onpointerleave = leave;
+    container.onpointercancel = leave;
 }
 
 function initChartJs() {
-    var canvas = document.getElementById('tm_chart_canvas');
-    if (!canvas) return;
-    if (typeof Chart === 'undefined') {
-        $('#tm_error_msg').text('Chart.js is not loaded on this theme/host. Traffic numbers will still update below.').show();
-        return;
-    }
-    var ctx = canvas.getContext('2d');
-
-    if (tmState.chart) {
-        tmState.chart.destroy();
-        tmState.chart = null;
-    }
-
-    tmState.chart = new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: tmState.timeLabels,
-            datasets: [
-                {
-                    label: 'Download',
-                    data: tmState.downloadHistory,
-                    borderColor: '#2563eb',
-                    backgroundColor: '#2563eb',
-                    fill: false,
-                    tension: 0.15,
-                    borderWidth: 1.75,
-                    pointRadius: 0,
-                    pointHoverRadius: 4,
-                    pointBackgroundColor: '#2563eb'
-                },
-                {
-                    label: 'Upload',
-                    data: tmState.uploadHistory,
-                    borderColor: '#ea580c',
-                    backgroundColor: '#ea580c',
-                    fill: false,
-                    tension: 0.15,
-                    borderWidth: 1.75,
-                    pointRadius: 0,
-                    pointHoverRadius: 4,
-                    pointBackgroundColor: '#ea580c'
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            animation: false,
-            layout: {
-                padding: { left: 0, right: 10, top: 4, bottom: 0 }
-            },
-            interaction: {
-                mode: 'index',
-                intersect: false
-            },
-            plugins: {
-                legend: {
-                    display: true,
-                    position: 'top',
-                    align: 'end',
-                    labels: {
-                        usePointStyle: false,
-                        boxWidth: 14,
-                        boxHeight: 2,
-                        font: {
-                            size: 11,
-                            weight: '500',
-                            family: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
-                        },
-                        color: '#475569',
-                        padding: 10
-                    }
-                },
-                tooltip: {
-                    backgroundColor: 'rgba(30, 41, 59, 0.95)',
-                    titleFont: { size: 11, weight: 'bold' },
-                    bodyFont: { size: 11 },
-                    padding: 8,
-                    cornerRadius: 4,
-                    callbacks: {
-                        label: function(context) {
-                            return context.dataset.label + ': ' + formatBpsJs(context.raw);
-                        }
-                    }
-                }
-            },
-            scales: {
-                x: {
-                    afterFit: function(axis) { axis.height = 22; },
-                    grid: { display: false, drawBorder: false },
-                    ticks: {
-                        maxRotation: 0,
-                        minRotation: 0,
-                        autoSkip: true,
-                        maxTicksLimit: 4,
-                        font: { size: 10 },
-                        color: '#94a3b8'
-                    }
-                },
-                y: {
-                    beginAtZero: true,
-                    suggestedMax: 1000,
-                    afterFit: function(axis) { axis.width = 64; },
-                    grid: {
-                        color: '#f1f5f9',
-                        drawBorder: false
-                    },
-                    ticks: {
-                        maxTicksLimit: 3,
-                        font: { size: 10 },
-                        color: '#64748b',
-                        callback: function(val) {
-                            return formatBpsJs(val);
-                        }
-                    }
-                }
-            }
-        }
-    });
+    updateChartData();
 }
 
 function updateChartData() {
-    if (!tmState.chart) return;
-    tmState.chart.data.labels = tmState.timeLabels;
-    tmState.chart.data.datasets[0].data = tmState.downloadHistory;
-    tmState.chart.data.datasets[1].data = tmState.uploadHistory;
-    tmState.chart.update('none'); // Update without animation lag
+    duRenderSvgChart(document.getElementById('tm_svg_plot'), tmState.timeLabels, tmState.downloadHistory, tmState.uploadHistory, 190, tmState.maxPoints, tmPollMs, tmState.showDl, tmState.showUl);
 }
 
 function formatBpsJs(bps) {
@@ -761,4 +698,4 @@ function formatBpsJs(bps) {
     if (bps >= 1000) return (bps / 1000).toFixed(2) + ' Kbps';
     return Math.round(bps) + ' bps';
 }
-</script>
+{/literal}</script>

@@ -1,28 +1,28 @@
 <div class="row" id="du-customer-dash-row" style="display:none;">
     <div class="col-md-4" id="du-dash-monthly-wrap">
         <div class="box box-primary box-solid">
-            <div class="box-header">
+            <div class="box-header with-border">
                 <h3 class="box-title">Monthly Data Usage</h3>
-                <div class="btn-group pull-right">
+                <div class="box-tools pull-right">
                     <a href="{$duDash.usageUrl|escape}" class="btn btn-primary btn-xs">Details</a>
                 </div>
             </div>
-            <div style="margin-left:5px;margin-right:5px;">
-                <table class="table table-bordered table-striped table-hover" style="margin-bottom:0px;">
+            <div class="box-body no-padding">
+                <table class="table table-bordered table-striped table-hover">
                     <tr>
-                        <td class="small text-primary text-uppercase text-normal">Month</td>
-                        <td class="small mb15">{$duDash.monthName|escape}</td>
+                        <td class="text-primary text-uppercase">Month</td>
+                        <td>{$duDash.monthName|escape}</td>
                     </tr>
                     <tr>
-                        <td class="small text-primary text-uppercase text-normal">Total Usage</td>
-                        <td class="small mb15"><strong>{$duDash.monthCurFmt|escape}</strong></td>
+                        <td class="text-primary text-uppercase">Total Usage</td>
+                        <td><strong>{$duDash.monthCurFmt|escape}</strong></td>
                     </tr>
                 </table>
             </div>
         </div>
     </div>
 </div>
-<script>
+<script>{literal}
 (function() {
     function mount() {
         var row = document.getElementById('du-customer-dash-row');
@@ -31,8 +31,7 @@
         if (!content) return;
         var col = content.querySelector('.row > div[class*="col-md-4"]');
         if (col) {
-            var mBox = document.getElementById('du-dash-monthly-wrap').firstElementChild;
-            col.appendChild(mBox);
+            col.appendChild(document.getElementById('du-dash-monthly-wrap').firstElementChild);
             row.remove();
         } else {
             content.appendChild(row);
@@ -45,4 +44,4 @@
         mount();
     }
 })();
-</script>
+{/literal}</script>

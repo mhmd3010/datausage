@@ -1,78 +1,45 @@
 {include file="sections/header.tpl"}
 
-<style>
-table th {
-    text-transform: none !important;
-    font-weight: 600 !important;
-    white-space: nowrap !important;
-}
-.profile-table td, .profile-table th {
-    vertical-align: middle !important;
-}
-</style>
+<div class="du-wrap">
+    {include file="data_usage/_nav.tpl" duTab="scripts" duPageTitle="Settings" duBackUrl="{$_url}plugin/data_usage_admin"}
 
-<!-- Top Navigation & Action Toolbar -->
-<div class="row" style="margin-bottom: 16px;">
-    <div class="col-sm-12" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <div style="display: flex; align-items: center; gap: 12px;">
-            <a href="javascript:history.back()" class="btn btn-sm btn-default" style="font-weight: 600; border-radius: 6px;">
-                <i class="fa fa-arrow-left"></i> Back
-            </a>
-            <h3 style="margin: 0; font-size: 20px; font-weight: 700;">
-                Settings
-            </h3>
-        </div>
-        <div class="btn-group">
-            <a class="btn btn-primary btn-xs" href="{$_url}plugin/data_usage_admin">
-                <i class="fa fa-dashboard"></i> Dashboard
-            </a>
-            <a class="btn btn-warning btn-xs active" href="{$_url}plugin/data_usage_scripts">
-                <i class="fa fa-cogs"></i> Settings
-            </a>
-            <a class="btn btn-info btn-xs" href="{$_url}plugin/data_usage_logs">
-                <i class="fa fa-list-alt"></i> Logs
-            </a>
-        </div>
-    </div>
-</div>
-
-<!-- 1. Server Cron Command Panel -->
-<div class="row">
-    <div class="col-sm-12">
-        <div class="panel panel-primary" style="border-radius: 6px; margin-bottom: 18px;">
-            <div class="panel-heading" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                <span style="font-weight: 700;">Cron Command</span>
-                <span style="font-size: 11px;">
-                    {if !empty($cronInfo['last_run'])}
-                        <span class="label {if $cronInfo['status'] == 'active'}label-success{else}label-warning{/if}" style="font-size: 11px;">
-                            Last cron run: {$cronInfo['last_run']} {if $cronInfo['ago']}({$cronInfo['ago']}){/if}
-                        </span>
-                    {else}
-                        <span class="label label-danger" style="font-size: 11px;">Cron setup needed</span>
-                    {/if}
-                </span>
+    <div class="box box-primary">
+        <div class="box-header with-border">
+            <h3 class="box-title">Cron &amp; Retention</h3>
+            <div class="box-tools pull-right">
+                {if !empty($cronInfo['last_run'])}
+                    <span class="label {if $cronInfo['status'] == 'active'}label-success{else}label-warning{/if} du-num">
+                        Last run: {$cronInfo['last_run']} {if $cronInfo['ago']}({$cronInfo['ago']}){/if}
+                    </span>
+                {else}
+                    <span class="label label-danger">Cron needed</span>
+                {/if}
             </div>
-            <div class="panel-body" style="padding: 16px;">
-                <label style="font-weight: 600; font-size: 12px; margin-bottom: 4px;">System Crontab Command:</label>
-                <div class="input-group" style="margin-bottom: 12px;">
-                    <input type="text" id="txtCronCmd" class="form-control input-sm" value="{$cronCommand|escape}" readonly style="font-family: monospace; font-size: 11px;">
+        </div>
+        <div class="box-body">
+            <div class="form-group">
+                <label for="txtCronCmd">Crontab Command</label>
+                <div class="input-group">
+                    <input type="text" id="txtCronCmd" class="form-control input-sm du-mono" value="{$cronCommand|escape}" readonly>
                     <span class="input-group-btn">
-                        <button class="btn btn-default btn-sm" type="button" onclick="copyText('txtCronCmd')">
-                            Copy
-                        </button>
+                        <button class="btn btn-default btn-sm" type="button" onclick="copyText('txtCronCmd')">Copy</button>
                     </span>
                 </div>
+            </div>
 
-                <form method="POST" action="{$_url}plugin/data_usage_scripts" class="form-inline" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
-                    <input type="hidden" name="save_traffic_settings" value="1">
-                    <label style="font-weight: 600; font-size: 12px; margin-bottom: 0;">Keep Logs:</label>
-                    <div class="input-group" style="width: 140px;">
-                        <input type="number" name="log_retention_days" class="form-control input-sm" value="{$logRetentionDays|default:30}" min="0" max="365" required>
-                        <span class="input-group-addon" style="font-size: 11px;">days</span>
+            <form method="POST" action="{$_url}plugin/data_usage_scripts" class="form-inline du-filter-bar">
+                <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                <input type="hidden" name="save_traffic_settings" value="1">
+                <div class="du-filter-group">
+                    <label for="du_log_retention">Keep Logs</label>
+                    <div class="input-group input-group-sm">
+                        <input type="number" id="du_log_retention" name="log_retention_days" class="form-control du-num" value="{$logRetentionDays|default:30}" min="0" max="365" required>
+                        <span class="input-group-addon">days</span>
                     </div>
-                    <label style="font-weight: 600; font-size: 12px; margin-bottom: 0; margin-left: 8px;">Live Traffic Poll:</label>
-                    <select name="traffic_poll_ms" class="form-control input-sm" style="width: auto;">
+                </div>
+                <div class="du-filter-group">
+                    <label for="du_poll_ms">Live Traffic Poll</label>
+                    <select id="du_poll_ms" name="traffic_poll_ms" class="form-control input-sm">
                         <option value="200" {if $trafficPollMs == 200}selected{/if}>200 ms</option>
                         <option value="500" {if $trafficPollMs == 500}selected{/if}>500 ms</option>
                         <option value="1000" {if $trafficPollMs == 1000}selected{/if}>1000 ms (1s)</option>
@@ -80,209 +47,145 @@ table th {
                         <option value="3000" {if $trafficPollMs == 3000}selected{/if}>3000 ms (3s)</option>
                         <option value="5000" {if $trafficPollMs == 5000}selected{/if}>5000 ms (5s)</option>
                     </select>
-                    <button type="submit" class="btn btn-primary btn-sm" style="font-weight: 600;">Save</button>
-                    <span class="text-muted" style="font-size: 11px;">(Logs retention &amp; live graph interval between MikroTik calls)</span>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Save</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="box box-primary">
+        <div class="box-header with-border">
+            <h3 class="box-title">Router Setup</h3>
+            <div class="box-tools pull-right">
+                <span class="label {if $routerOnline}label-success{else}label-danger{/if}">
+                    {if $routerOnline}Connected{else}Offline{/if}
+                </span>
+            </div>
+        </div>
+        <div class="box-body">
+            <div class="row">
+                <div class="col-md-4 col-sm-6">
+                    <div class="form-group">
+                        <label for="routerSelect">Target Router</label>
+                        <select id="routerSelect" class="form-control input-sm" onchange="window.location.href='{$_url}plugin/data_usage_scripts&router_id=' + this.value;">
+                            {foreach $routers as $r}
+                                <option value="{$r->id}" {if $selectedRouterId == $r->id}selected{/if}>{$r->name|escape} ({$r->ip_address|escape})</option>
+                            {/foreach}
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="du-filter-bar">
+                <form method="POST" action="{$_url}plugin/data_usage_install_poller" class="du-inline-form">
+                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                    <input type="hidden" name="router_id" value="{$selectedRouterId}">
+                    <button type="submit" class="btn btn-sm btn-success">Install Poller</button>
+                </form>
+                <form method="POST" action="{$_url}plugin/data_usage_remove_poller" class="du-inline-form">
+                    <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                    <input type="hidden" name="router_id" value="{$selectedRouterId}">
+                    <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Remove poller script from target router?');">Remove Poller</button>
                 </form>
             </div>
         </div>
     </div>
-</div>
 
-<!-- 2. Router & General Configuration Panel -->
-<div class="row">
-    <div class="col-sm-12">
-        <div class="panel panel-primary" style="border-radius: 6px; margin-bottom: 18px;">
-            <div class="panel-heading" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                <span style="font-weight: 700;">Router Setup</span>
-                <span class="label {if $routerOnline}label-success{else}label-danger{/if}" style="font-size: 11px;">
-                    {if $routerOnline}Connected{else}Offline{/if}
-                </span>
-            </div>
-            <div class="panel-body" style="padding: 16px;">
-                <!-- Main Config Row -->
-                <div class="row" style="margin-bottom: 16px;">
-                    <div class="col-md-4">
-                        <div class="form-group" style="margin-bottom: 0;">
-                            <label style="font-weight: 600; font-size: 12px; margin-bottom: 4px;">Select Router:</label>
-                            <select id="routerSelect" class="form-control input-sm" style="font-size: 11px;" onchange="window.location.href='{$_url}plugin/data_usage_scripts&router_id=' + this.value;">
-                                {foreach $routers as $r}
-                                <option value="{$r->id}" {if $selectedRouterId == $r->id}selected{/if}>
-                                    {$r->name} ({$r->ip_address})
-                                </option>
-                                {/foreach}
-                            </select>
-                        </div>
-                    </div>
-                    
-                </div>
-
-
-                <!-- Poller Action Row -->
-                <div class="row">
-                    <div class="col-sm-12" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-                        <div class="btn-group">
-                            <form method="POST" action="{$_url}plugin/data_usage_install_poller" style="display: inline-block; margin-right: 4px;">
-                                <input type="hidden" name="csrf_token" value="{$csrf_token}">
-                                <input type="hidden" name="router_id" value="{$selectedRouterId}">
-                                <button type="submit" class="btn btn-sm btn-success" style="font-weight: 600;">
-                                    Install on Target
-                                </button>
-                            </form>
-                            <form method="POST" action="{$_url}plugin/data_usage_remove_poller" style="display: inline-block;">
-                                <input type="hidden" name="csrf_token" value="{$csrf_token}">
-                                <input type="hidden" name="router_id" value="{$selectedRouterId}">
-                                <button type="submit" class="btn btn-sm btn-danger" style="font-weight: 600;" onclick="return confirm('Are you sure you want to remove the poller script from the target router?');">
-                                    Remove from Target
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <div class="box box-primary">
+        <div class="box-header with-border">
+            <h3 class="box-title">Profile Scripts</h3>
         </div>
-    </div>
-</div>
-
-<!-- 2. Profile Script Automation Panel -->
-<div class="row">
-    <div class="col-sm-12">
-        <div class="panel panel-primary" style="border-radius: 6px; margin-bottom: 18px;">
-            <div class="panel-heading" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                <span style="font-weight: 700;">Automatic Profile Setup</span>
-            </div>
-            <div class="panel-body" style="padding: 16px;">
-                {if !$routerOnline}
-                <div class="alert alert-warning" style="margin-bottom: 0; border-radius: 6px;">
-                    Router offline. Connect router to manage profiles.
-                </div>
-                {else}
+        <div class="box-body">
+            {if !$routerOnline}
+                <div class="alert alert-warning">Router offline. Connect router to manage profiles.</div>
+            {else}
                 <form method="POST" action="{$_url}plugin/data_usage_manage_profile_scripts" id="profileScriptsForm">
                     <input type="hidden" name="csrf_token" value="{$csrf_token}">
                     <input type="hidden" name="router_id" value="{$selectedRouterId}">
                     <input type="hidden" name="action" id="profileActionInput" value="install">
 
                     <div class="row">
-                        <!-- PPPoE Profiles Table -->
-                        <div class="col-md-6" style="margin-bottom: 14px;">
-                            <div style="margin-bottom: 8px;">
-                                <h5 style="margin: 0; font-weight: 700;">
-                                    PPPoE Profiles ({count($pppProfiles)})
-                                </h5>
-                            </div>
-                            <div class="table-responsive" style="max-height: 220px; overflow-y: auto; border-radius: 4px;">
-                                <table class="table table-striped table-hover profile-table" style="margin-bottom: 0;">
+                        <div class="col-md-6">
+                            <h4>PPPoE Profiles ({count($pppProfiles)})</h4>
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-striped table-hover du-table">
                                     <thead>
                                         <tr>
-                                            <th style="width: 40px; text-align: center;">
-                                                <input type="checkbox" id="checkAllPpp" onchange="toggleCheckboxes('chk_ppp_', this.checked, 'checkAllPpp')" title="Select All">
-                                            </th>
-                                            <th>Profile Name</th>
-                                            <th style="width: 110px; text-align: center;">Script Status</th>
+                                            <th class="text-center"><input type="checkbox" id="checkAllPpp" aria-label="Select all PPPoE profiles" onchange="toggleCheckboxes('chk_ppp_', this.checked, 'checkAllPpp')"></th>
+                                            <th>Profile</th>
+                                            <th class="text-center">Status</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {if count($pppProfiles) == 0}
-                                        <tr><td colspan="3" class="text-center text-muted" style="padding: 12px;">No PPPoE profiles found</td></tr>
-                                        {else}
                                         {foreach $pppProfiles as $idx => $p}
-                                        <tr>
-                                            <td style="text-align: center;">
-                                                <input type="checkbox" name="ppp_profiles[]" value="{$p['name']}" class="chk_ppp_" id="ppp_p_{$idx}" onchange="syncMasterCheckbox('chk_ppp_', 'checkAllPpp')">
-                                            </td>
-                                            <td>
-                                                <label for="ppp_p_{$idx}" style="cursor: pointer; margin-bottom: 0; font-weight: 600;">{$p['name']}</label>
-                                            </td>
-                                            <td style="text-align: center;">
-                                                {if $p['installed']}
-                                                <span class="label label-success">Installed</span>
-                                                {else}
-                                                <span class="label label-default">Not Installed</span>
-                                                {/if}
-                                            </td>
-                                        </tr>
+                                            <tr>
+                                                <td class="text-center"><input type="checkbox" name="ppp_profiles[]" value="{$p['name']|escape}" class="chk_ppp_" id="ppp_p_{$idx}" onchange="syncMasterCheckbox('chk_ppp_', 'checkAllPpp')"></td>
+                                                <td><label for="ppp_p_{$idx}">{$p['name']|escape}</label></td>
+                                                <td class="text-center">
+                                                    {if $p['installed']}<span class="label label-success">Installed</span>{else}<span class="label label-default">Not Installed</span>{/if}
+                                                </td>
+                                            </tr>
+                                        {foreachelse}
+                                            <tr><td colspan="3" class="text-center text-muted">No PPPoE profiles found.</td></tr>
                                         {/foreach}
-                                        {/if}
                                     </tbody>
                                 </table>
                             </div>
                         </div>
 
-                        <!-- Hotspot User Profiles Table -->
-                        <div class="col-md-6" style="margin-bottom: 14px;">
-                            <div style="margin-bottom: 8px;">
-                                <h5 style="margin: 0; font-weight: 700;">
-                                    Hotspot Profiles ({count($hsProfiles)})
-                                </h5>
-                            </div>
-                            <div class="table-responsive" style="max-height: 220px; overflow-y: auto; border-radius: 4px;">
-                                <table class="table table-striped table-hover profile-table" style="margin-bottom: 0;">
+                        <div class="col-md-6">
+                            <h4>Hotspot Profiles ({count($hsProfiles)})</h4>
+                            <div class="table-responsive">
+                                <table class="table table-bordered table-striped table-hover du-table">
                                     <thead>
                                         <tr>
-                                            <th style="width: 40px; text-align: center;">
-                                                <input type="checkbox" id="checkAllHs" onchange="toggleCheckboxes('chk_hs_', this.checked, 'checkAllHs')" title="Select All">
-                                            </th>
-                                            <th>Profile Name</th>
-                                            <th style="width: 110px; text-align: center;">Script Status</th>
+                                            <th class="text-center"><input type="checkbox" id="checkAllHs" aria-label="Select all Hotspot profiles" onchange="toggleCheckboxes('chk_hs_', this.checked, 'checkAllHs')"></th>
+                                            <th>Profile</th>
+                                            <th class="text-center">Status</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {if count($hsProfiles) == 0}
-                                        <tr><td colspan="3" class="text-center text-muted" style="padding: 12px;">No Hotspot profiles found</td></tr>
-                                        {else}
                                         {foreach $hsProfiles as $idx => $h}
-                                        <tr>
-                                            <td style="text-align: center;">
-                                                <input type="checkbox" name="hs_profiles[]" value="{$h['name']}" class="chk_hs_" id="hs_p_{$idx}" onchange="syncMasterCheckbox('chk_hs_', 'checkAllHs')">
-                                            </td>
-                                            <td>
-                                                <label for="hs_p_{$idx}" style="cursor: pointer; margin-bottom: 0; font-weight: 600;">{$h['name']}</label>
-                                            </td>
-                                            <td style="text-align: center;">
-                                                {if $h['installed']}
-                                                <span class="label label-success">Installed</span>
-                                                {else}
-                                                <span class="label label-default">Not Installed</span>
-                                                {/if}
-                                            </td>
-                                        </tr>
+                                            <tr>
+                                                <td class="text-center"><input type="checkbox" name="hs_profiles[]" value="{$h['name']|escape}" class="chk_hs_" id="hs_p_{$idx}" onchange="syncMasterCheckbox('chk_hs_', 'checkAllHs')"></td>
+                                                <td><label for="hs_p_{$idx}">{$h['name']|escape}</label></td>
+                                                <td class="text-center">
+                                                    {if $h['installed']}<span class="label label-success">Installed</span>{else}<span class="label label-default">Not Installed</span>{/if}
+                                                </td>
+                                            </tr>
+                                        {foreachelse}
+                                            <tr><td colspan="3" class="text-center text-muted">No Hotspot profiles found.</td></tr>
                                         {/foreach}
-                                        {/if}
                                     </tbody>
                                 </table>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Action Buttons -->
-                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                        <button type="button" class="btn btn-sm btn-success" style="font-weight: 600;" onclick="submitProfiles('install')">
-                            Install on Selected Profiles
-                        </button>
-                        <button type="button" class="btn btn-sm btn-danger" style="font-weight: 600;" onclick="submitProfiles('remove')">
-                            Remove from Selected Profiles
-                        </button>
+                    <div class="du-filter-bar">
+                        <button type="button" class="btn btn-sm btn-success" onclick="submitProfiles('install')">Install Selected</button>
+                        <button type="button" class="btn btn-sm btn-danger" onclick="submitProfiles('remove')">Remove Selected</button>
                     </div>
                 </form>
-                {/if}
-            </div>
+            {/if}
         </div>
     </div>
-</div>
 
-<!-- 3. Manual Script Code Preview (Collapsible Accordion) -->
-<div class="row">
-    <div class="col-sm-12">
-        <div class="panel panel-primary" style="border-radius: 6px; margin-bottom: 20px;">
-            <div class="panel-heading" style="cursor: pointer;" data-toggle="collapse" data-target="#manualScriptsCollapse">
-                <span style="font-weight: 700;">Manual Scripts (Optional)</span>
+    <div class="box box-default">
+        <div class="box-header with-border" data-toggle="collapse" data-target="#manualScriptsCollapse" style="cursor:pointer;">
+            <h3 class="box-title">Manual Scripts (Optional)</h3>
+            <div class="box-tools pull-right">
+                <button type="button" class="btn btn-box-tool" aria-label="Toggle manual scripts">
+                    <i class="fa fa-plus" aria-hidden="true"></i>
+                </button>
             </div>
-            <div id="manualScriptsCollapse" class="panel-collapse collapse">
-                <div class="panel-body" style="padding: 16px;">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label style="font-weight: 600; font-size: 12px;">PPPoE On-Up Script:</label>
-                                <textarea class="form-control" rows="5" readonly style="font-family: monospace; font-size: 11px; background: #272822; color: #f8f8f2;">:delay 1s;
+        </div>
+        <div id="manualScriptsCollapse" class="panel-collapse collapse">
+            <div class="box-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label for="du_ppp_onup">PPPoE On-Up</label>
+                            <textarea id="du_ppp_onup" class="form-control du-mono" rows="5" readonly>:delay 1s;
 :local routerId "{$selectedRouterId}";
 :local serverUrl "{$webhookUrl}";
 :local sid "";
@@ -291,30 +194,29 @@ table th {
 :local callerId $"caller-id";
 :local remoteIp $"remote-address";
 /tool fetch url=$serverUrl http-method=post http-data="action=session-start&router=$routerId&service=PPPoE&username=$user&session_id=$sid&mac=$callerId&ip=$remoteIp" keep-result=no;</textarea>
-                            </div>
-                            <div class="form-group">
-                                <label style="font-weight: 600; font-size: 12px;">PPPoE On-Down Script:</label>
-                                <textarea class="form-control" rows="5" readonly style="font-family: monospace; font-size: 11px; background: #272822; color: #f8f8f2;">:local routerId "{$selectedRouterId}";
+                        </div>
+                        <div class="form-group">
+                            <label for="du_ppp_ondown">PPPoE On-Down</label>
+                            <textarea id="du_ppp_ondown" class="form-control du-mono" rows="5" readonly>:local routerId "{$selectedRouterId}";
 :local serverUrl "{$webhookUrl}";
 :local secret [/ppp secret find where name=$user];
 :local loggedOut [/ppp secret get $secret last-logged-out];
 :local discReason [/ppp secret get $secret last-disconnect-reason];
 /tool fetch url=$serverUrl http-method=post http-data="action=session-end&router=$routerId&service=PPPoE&username=$user&closed_time=$loggedOut&close_reason=$discReason" keep-result=no;</textarea>
-                            </div>
                         </div>
-                        <div class="col-md-6">
-                            <div class="form-group">
-                                <label style="font-weight: 600; font-size: 12px;">Hotspot On-Login Script:</label>
-                                <textarea class="form-control" rows="5" readonly style="font-family: monospace; font-size: 11px; background: #272822; color: #f8f8f2;">:local routerId "{$selectedRouterId}";
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label for="du_hs_onlogin">Hotspot On-Login</label>
+                            <textarea id="du_hs_onlogin" class="form-control du-mono" rows="5" readonly>:local routerId "{$selectedRouterId}";
 :local serverUrl "{$webhookUrl}";
 /tool fetch url=$serverUrl http-method=post http-data="action=session-start&router=$routerId&service=Hotspot&username=$user&mac=$"mac-address"&ip=$address" keep-result=no;</textarea>
-                            </div>
-                            <div class="form-group">
-                                <label style="font-weight: 600; font-size: 12px;">Hotspot On-Logout Script:</label>
-                                <textarea class="form-control" rows="5" readonly style="font-family: monospace; font-size: 11px; background: #272822; color: #f8f8f2;">:local routerId "{$selectedRouterId}";
+                        </div>
+                        <div class="form-group">
+                            <label for="du_hs_onlogout">Hotspot On-Logout</label>
+                            <textarea id="du_hs_onlogout" class="form-control du-mono" rows="5" readonly>:local routerId "{$selectedRouterId}";
 :local serverUrl "{$webhookUrl}";
 /tool fetch url=$serverUrl http-method=post http-data="action=session-end&router=$routerId&service=Hotspot&username=$user&mac=$"mac-address"&ip=$address&uptime_secs=$"uptime-secs"&bytes_in=$"bytes-in"&bytes_out=$"bytes-out"&close_reason=$cause" keep-result=no;</textarea>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -323,16 +225,11 @@ table th {
     </div>
 </div>
 
-<script>
+<script>{literal}
 function toggleCheckboxes(className, state, masterId) {
-    var boxes = document.querySelectorAll('.' + className);
-    boxes.forEach(function(b) {
-        b.checked = state;
-    });
+    document.querySelectorAll('.' + className).forEach(function(b) { b.checked = state; });
     var master = document.getElementById(masterId);
-    if (master) {
-        master.indeterminate = false;
-    }
+    if (master) master.indeterminate = false;
 }
 
 function syncMasterCheckbox(className, masterId) {
@@ -348,51 +245,47 @@ function syncMasterCheckbox(className, masterId) {
 function submitProfiles(action) {
     var checked = document.querySelectorAll('.chk_ppp_:checked, .chk_hs_:checked');
     if (checked.length === 0) {
-        Swal.fire({
-            icon: 'warning',
-            title: 'No Profiles Selected',
-            text: 'Please select at least one PPPoE or Hotspot profile using the checkboxes.'
-        });
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({ icon: 'warning', title: 'No Profiles Selected', text: 'Select at least one profile.' });
+        } else {
+            alert('Select at least one profile.');
+        }
         return;
     }
 
-    var titleText = (action === 'install') 
-        ? 'Install scripts on ' + checked.length + ' profile(s)?' 
-        : 'Remove scripts from ' + checked.length + ' profile(s)?';
-
-    Swal.fire({
-        title: titleText,
-        text: (action === 'install') 
-            ? 'This will inject the on-up/on-down and on-login/on-logout tracking scripts via API.' 
-            : 'This will clear the tracking scripts from the selected profiles.',
-        icon: (action === 'install') ? 'question' : 'warning',
-        showCancelButton: true,
-        confirmButtonColor: (action === 'install') ? '#10b981' : '#dc2626',
-        cancelButtonColor: '#64748b',
-        confirmButtonText: (action === 'install') ? 'Yes, Install' : 'Yes, Remove'
-    }).then(function(result) {
-        if (result.isConfirmed) {
-            document.getElementById('profileActionInput').value = action;
-            document.getElementById('profileScriptsForm').submit();
-        }
-    });
+    var apply = function() {
+        document.getElementById('profileActionInput').value = action;
+        document.getElementById('profileScriptsForm').submit();
+    };
+    var titleText = (action === 'install' ? 'Install' : 'Remove') + ' scripts on ' + checked.length + ' profile(s)?';
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            title: titleText,
+            icon: action === 'install' ? 'question' : 'warning',
+            showCancelButton: true,
+            confirmButtonText: action === 'install' ? 'Install' : 'Remove'
+        }).then(function(result) {
+            if (result.isConfirmed) apply();
+        });
+    } else if (confirm(titleText)) {
+        apply();
+    }
 }
 
 function copyText(elementId) {
-    var copyText = document.getElementById(elementId);
-    copyText.select();
-    copyText.setSelectionRange(0, 99999);
-    document.execCommand("copy");
+    var el = document.getElementById(elementId);
+    if (!el) return;
+    el.select();
+    el.setSelectionRange(0, 99999);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(el.value).catch(function() { document.execCommand('copy'); });
+    } else {
+        document.execCommand('copy');
+    }
     if (typeof Swal !== 'undefined') {
-        Swal.fire({
-            position: 'top-end',
-            icon: 'success',
-            title: 'Copied to clipboard!',
-            showConfirmButton: false,
-            timer: 1500
-        });
+        Swal.fire({ position: 'top-end', icon: 'success', title: 'Copied', showConfirmButton: false, timer: 1200 });
     }
 }
-</script>
+{/literal}</script>
 
 {include file="sections/footer.tpl"}
