@@ -49,9 +49,9 @@
         {/if}
 
         <div class="box box-primary">
-            <div class="box-header with-border" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">
-                <h3 class="box-title" style="margin:0;">Users &amp; Sessions</h3>
-                <div style="display:flex;align-items:center;gap:4px;">
+            <div class="box-header with-border">
+                <h3 class="box-title">Users &amp; Sessions</h3>
+                <div class="box-tools pull-right">
                     <form id="syncAllForm" method="POST" action="{$_url}plugin/data_usage_sync" class="du-inline-form">
                         <input type="hidden" name="csrf_token" value="{$csrf_token}">
                         <input type="hidden" name="router_id" value="{$currentRouter->id}">

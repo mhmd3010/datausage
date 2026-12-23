@@ -106,6 +106,11 @@
     width: 100%;
 }
 @media (max-width: 767px) {
+    .du-wrap .box-header::before,
+    .du-wrap .box-header::after {
+        display: none;
+        content: none;
+    }
     .du-wrap .box-header {
         display: flex;
         flex-wrap: wrap;

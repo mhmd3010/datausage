@@ -17,13 +17,13 @@ if (defined('DATA_USAGE_PLUGIN_VERSION')) {
     return;
 }
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.5.1');
+define('DATA_USAGE_PLUGIN_VERSION', '1.5.2');
 define('DATA_USAGE_DB_VERSION', '1.0.6');
 define('DATA_USAGE_PLUGIN_DIR', __DIR__);
 
 if (function_exists('register_menu')) {
     register_menu("Data Usage", true, "data_usage_admin", "AFTER_REPORTS", "fa fa-area-chart", '', 'info', ['SuperAdmin', 'Admin']);
-    register_menu("Data Usage", false, "data_usage_customer", "AFTER_ORDER", "fa fa-area-chart");
+    register_menu("Usage History", false, "data_usage_customer", "AFTER_ORDER", "fa fa-area-chart");
 
     $data_usage_admin_routes = [
         'data_usage_history',
@@ -2176,10 +2176,7 @@ function data_usage_user()
         $targetRouter = ORM::for_table('tbl_routers')->where('enabled', '1')->find_one($routerId);
     }
 
-    $pageTitle = 'Data Usage - User: ' . htmlspecialchars($username);
-    if ($targetRouter) {
-        $pageTitle .= ' (' . htmlspecialchars($targetRouter->name) . ')';
-    }
+    $pageTitle = 'Data Usage: ' . htmlspecialchars($username);
 
     $ui->assign('_system_menu', 'plugin/data_usage_admin');
     $ui->assign('_admin', $admin);

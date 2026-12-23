@@ -38,19 +38,19 @@
         </div>
     </div>
     <div class="box-footer">
-        <div class="row" style="margin-left:-3px;margin-right:-3px;">
+        <div class="row" style="margin-left:-3px;margin-right:-3px;margin-bottom:-6px;">
             {if $duConn.routerId > 0}
-                <div class="col-xs-6" style="padding-left:3px;padding-right:3px;margin-bottom:6px;">
+                <div class="col-xs-6 col-sm-3" style="padding-left:3px;padding-right:3px;margin-bottom:6px;">
                     <button type="button" id="du-cv-refresh-btn" class="btn btn-sm btn-default btn-block">
                         <i class="fa fa-refresh" aria-hidden="true"></i> Refresh
                     </button>
                 </div>
-                <div class="col-xs-6" style="padding-left:3px;padding-right:3px;margin-bottom:6px;">
+                <div class="col-xs-6 col-sm-3" style="padding-left:3px;padding-right:3px;margin-bottom:6px;">
                     <button type="button" id="du-cv-traffic-btn" class="btn btn-sm btn-info btn-block"{if !$duConn.online} disabled title="User is offline"{/if}>
                         <i class="fa fa-tachometer" aria-hidden="true"></i> Traffic
                     </button>
                 </div>
-                <div class="col-xs-6" style="padding-left:3px;padding-right:3px;">
+                <div class="col-xs-6 col-sm-3" style="padding-left:3px;padding-right:3px;margin-bottom:6px;">
                     <form id="du-cv-disconnect-form" method="POST" action="{$duConn.disconnectUrl|escape}" style="margin:0;">
                         <input type="hidden" name="csrf_token" value="{$duConn.csrfToken|escape}">
                         <input type="hidden" name="session_id" id="du-cv-dc-sid" value="{$duConn.sessionId|escape}">
@@ -64,7 +64,7 @@
                     </form>
                 </div>
             {/if}
-            <div class="{if $duConn.routerId > 0}col-xs-6{else}col-xs-12{/if}" style="padding-left:3px;padding-right:3px;">
+            <div class="{if $duConn.routerId > 0}col-xs-6 col-sm-3{else}col-xs-12{/if}" style="padding-left:3px;padding-right:3px;margin-bottom:6px;">
                 <a href="{$duConn.detailsUrl|escape}" class="btn btn-sm btn-primary btn-block">
                     <i class="fa fa-line-chart" aria-hidden="true"></i> Details
                 </a>

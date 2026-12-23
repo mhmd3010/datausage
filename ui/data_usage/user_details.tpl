@@ -40,15 +40,13 @@
     <div class="box box-primary">
         <div class="box-header with-border">
             <h3 class="box-title">Recent Sessions (Last 100)</h3>
-        </div>
-        <div class="box-body">
-            <div class="du-filter-bar" style="margin-bottom:12px;">
+            <div class="box-tools pull-right">
                 {if !empty($routers) && count($routers) > 0}
                     <button type="button" class="btn btn-xs btn-default" onclick="checkLiveStatus('{$username|escape:'javascript'}', '{$userRouterId}', 'all', this)">
-                        <i class="fa fa-refresh" aria-hidden="true"></i> Check Live Status
+                        <i class="fa fa-refresh" aria-hidden="true"></i> Refresh
                     </button>
                     <button type="button" id="du_user_traffic_btn" class="btn btn-xs btn-info"{if empty($activeSessionId)} disabled title="User is offline"{/if} onclick="openTrafficModal('{$username|escape:'javascript'}', '{$userRouterId}', '{$userService|escape:'javascript'}')">
-                        <i class="fa fa-line-chart" aria-hidden="true"></i> Monitor Traffic
+                        <i class="fa fa-line-chart" aria-hidden="true"></i> Traffic
                     </button>
                 {/if}
                 {if !empty($activeSessionId)}
@@ -57,6 +55,8 @@
                     </button>
                 {/if}
             </div>
+        </div>
+        <div class="box-body">
             <div class="table-responsive">
                 <table id="datatable" class="table table-bordered table-striped table-hover du-table" width="100%">
                     <thead>

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.2 — 2026-12-23
+
+### Changed
+- Renamed the customer portal sidebar menu from **Data Usage** to **Usage History** and moved the **Monthly Data Usage** widget right below Account Information.
+- Customer View card buttons now sit in 1 row on desktop/tablet and a 2×2 grid on mobile (`col-xs-6 col-sm-3`).
+- Moved **Check Live Status**, **Monitor Traffic**, and **Disconnect** to the top-right flex header row on User Details.
+
+### Fixed
+- Moved `dataUsage.php` and `ui/data_usage/*.tpl` back to the repository root so PHPNuxBill Legacy's official Plugin Manager installer (`install/plugin/<id>`) extracts them directly into `system/plugin/` instead of a nested `system/plugin/plugin/` folder.
+
 ## 1.5.1 — 2026-12-23
 
 ### Changed

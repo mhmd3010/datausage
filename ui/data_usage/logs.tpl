@@ -57,9 +57,9 @@
     </div>
 
     <div class="box box-primary">
-        <div class="box-header with-border" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">
-            <h3 class="box-title" style="margin:0;">Logs</h3>
-            <div style="display:flex;align-items:center;gap:4px;">
+        <div class="box-header with-border">
+            <h3 class="box-title">Logs</h3>
+            <div class="box-tools pull-right">
                 <button type="button" class="btn btn-xs btn-default" onclick="window.location.reload();">
                     <i class="fa fa-refresh" aria-hidden="true"></i> Refresh
                 </button>

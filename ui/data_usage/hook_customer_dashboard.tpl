@@ -31,7 +31,13 @@
         if (!content) return;
         var col = content.querySelector('.row > div[class*="col-md-4"]');
         if (col) {
-            col.appendChild(document.getElementById('du-dash-monthly-wrap').firstElementChild);
+            var mBox = document.getElementById('du-dash-monthly-wrap').firstElementChild;
+            var firstBox = col.firstElementChild;
+            if (firstBox && firstBox.nextSibling) {
+                col.insertBefore(mBox, firstBox.nextSibling);
+            } else {
+                col.appendChild(mBox);
+            }
             row.remove();
         } else {
             content.appendChild(row);
