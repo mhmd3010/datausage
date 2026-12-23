@@ -28,11 +28,25 @@
 
     <div class="box box-primary">
         <div class="box-header with-border">
-            <h3 class="box-title">Last 30 Days Usage</h3>
+            <h3 class="box-title">Usage History</h3>
+            <div class="box-tools pull-right">
+                <div class="btn-group btn-group-xs" id="du_hist_range_group">
+                    <button type="button" class="btn btn-default" data-range="24h" aria-pressed="false">24h</button>
+                    <button type="button" class="btn btn-default" data-range="7d" aria-pressed="false">7d</button>
+                    <button type="button" class="btn btn-primary active" data-range="30d" aria-pressed="true">30d</button>
+                    <button type="button" class="btn btn-default" data-range="1y" aria-pressed="false">1y</button>
+                </div>
+            </div>
         </div>
         <div class="box-body">
-            <div class="du-chart-box">
-                <canvas id="du_7d_chart"></canvas>
+            <div class="du-num" style="display:flex;justify-content:flex-end;gap:12px;margin-bottom:6px;">
+                <button type="button" id="du_hleg_dl" class="btn btn-xs btn-link" aria-pressed="true" onclick="duToggleHistSeries('dl')" style="color:inherit;text-decoration:none;padding:0;"><span style="display:inline-block;width:10px;height:2px;background:#2563eb;vertical-align:middle;margin-right:4px;"></span>Download</button>
+                <button type="button" id="du_hleg_ul" class="btn btn-xs btn-link" aria-pressed="true" onclick="duToggleHistSeries('ul')" style="color:inherit;text-decoration:none;padding:0;"><span style="display:inline-block;width:10px;height:2px;background:#16a34a;vertical-align:middle;margin-right:4px;"></span>Upload</button>
+            </div>
+            <div id="du_hist_svg_plot" style="position:relative;width:100%;height:190px;touch-action:none;"></div>
+            <div style="margin-top:8px;display:flex;flex-direction:column;gap:2px;">
+                <small class="text-muted du-num"><span style="display:inline-block;width:8px;height:2px;background:#2563eb;vertical-align:middle;margin-right:4px;"></span><span id="du_hist_dl_stats">Total: 0 B | Avg: 0 B | Max: 0 B</span></small>
+                <small class="text-muted du-num"><span style="display:inline-block;width:8px;height:2px;background:#16a34a;vertical-align:middle;margin-right:4px;"></span><span id="du_hist_ul_stats">Total: 0 B | Avg: 0 B | Max: 0 B</span></small>
             </div>
         </div>
     </div>
@@ -181,71 +195,115 @@ var duUserUrls = {
     liveTraffic: '{$_url}plugin/data_usage_live_traffic'
 };
 var tmPollMs = parseInt('{$trafficPollMs|default:1000}', 10) || 1000;
-var du7dData = {$chart7Json};
+var duUsageCharts = {$usageChartsJson};
+var duHistState = { range: '30d', showDl: true, showUl: true };
 {literal}
-function duThemeColors() {
-    var probe = function(cls, fallback) {
-        var el = document.createElement('span');
-        el.className = cls;
-        el.style.display = 'none';
-        document.body.appendChild(el);
-        var c = window.getComputedStyle(el).backgroundColor || fallback;
-        el.remove();
-        return c;
-    };
-    var toAlpha = function(rgb, alpha) {
-        var m = rgb.match(/\d+/g);
-        if (m && m.length >= 3) {
-            return 'rgba(' + m[0] + ',' + m[1] + ',' + m[2] + ',' + alpha + ')';
-        }
-        return rgb;
-    };
-    var down = probe('bg-aqua', '#00c0ef');
-    var up = probe('bg-yellow', '#f39c12');
-    return { down: down, downFill: toAlpha(down, 0.14), up: up, upFill: toAlpha(up, 0.14) };
+function duFmtBytes(b) {
+    b = Number(b) || 0;
+    if (b <= 0) return '0 B';
+    var u = ['B', 'KB', 'MB', 'GB', 'TB'], i = 0;
+    while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+    return (i === 0 ? Math.round(b) : b.toFixed(2)) + ' ' + u[i];
 }
 
-function init7dChart() {
-    var canvas = document.getElementById('du_7d_chart');
-    if (!canvas || !du7dData || typeof Chart === 'undefined') return;
-    var c = duThemeColors();
-    var readout = document.getElementById('du_7d_readout');
-    new Chart(canvas.getContext('2d'), {
-        type: 'bar',
-        data: {
-            labels: du7dData.labels,
-            datasets: [
-                { label: 'Download', data: du7dData.download, backgroundColor: '#2563eb', borderWidth: 0 },
-                { label: 'Upload', data: du7dData.upload, backgroundColor: '#16a34a', borderWidth: 0 }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
-            plugins: {
-                tooltip: {
-                    enabled: true,
-                    callbacks: {
-                        label: function(ctx) {
-                            var v = ctx.raw || 0;
-                            return ctx.dataset.label + ': ' + (v >= 1024 ? (v / 1024).toFixed(2) + ' GB' : v.toFixed(1) + ' MB');
-                        }
-                    }
-                }
-            },
-            scales: {
-                x: { stacked: true, afterFit: function(axis) { axis.height = 24; }, grid: { display: false }, ticks: { maxRotation: 0, minRotation: 0, autoSkip: true, maxTicksLimit: window.innerWidth < 576 ? 4 : 8 } },
-                y: {
-                    stacked: true,
-                    beginAtZero: true,
-                    afterFit: function(axis) { axis.width = 64; },
-                    grid: { color: 'rgba(128,128,128,0.15)' },
-                    ticks: { maxTicksLimit: 4, callback: function(v) { return v >= 1024 ? (v / 1024).toFixed(1) + ' GB' : v + ' MB'; } }
-                }
-            }
-        }
+function duToggleHistSeries(key) {
+    if (key === 'dl') {
+        if (duHistState.showDl && !duHistState.showUl) return;
+        duHistState.showDl = !duHistState.showDl;
+    } else if (key === 'ul') {
+        if (duHistState.showUl && !duHistState.showDl) return;
+        duHistState.showUl = !duHistState.showUl;
+    }
+    var ld = document.getElementById('du_hleg_dl');
+    var lu = document.getElementById('du_hleg_ul');
+    if (ld) { ld.style.opacity = duHistState.showDl ? '1' : '0.4'; ld.style.textDecoration = duHistState.showDl ? 'none' : 'line-through'; ld.setAttribute('aria-pressed', duHistState.showDl ? 'true' : 'false'); }
+    if (lu) { lu.style.opacity = duHistState.showUl ? '1' : '0.4'; lu.style.textDecoration = duHistState.showUl ? 'none' : 'line-through'; lu.setAttribute('aria-pressed', duHistState.showUl ? 'true' : 'false'); }
+    duRenderHistoryChart();
+}
+
+function duRenderHistoryChart() {
+    var container = document.getElementById('du_hist_svg_plot');
+    var data = duUsageCharts && duUsageCharts[duHistState.range];
+    if (!container || !data) return;
+
+    var labels = data.labels || [], dlArr = data.dl || [], ulArr = data.ul || [];
+    var n = dlArr.length;
+    var showDl = duHistState.showDl, showUl = duHistState.showUl;
+    var dlSum = 0, dlMax = 0, ulSum = 0, ulMax = 0;
+    for (var i = 0; i < n; i++) {
+        dlSum += dlArr[i]; if (dlArr[i] > dlMax) dlMax = dlArr[i];
+        ulSum += ulArr[i]; if (ulArr[i] > ulMax) ulMax = ulArr[i];
+    }
+    var dlStats = document.getElementById('du_hist_dl_stats');
+    var ulStats = document.getElementById('du_hist_ul_stats');
+    if (dlStats) dlStats.textContent = 'Total: ' + duFmtBytes(dlSum) + ' | Avg: ' + duFmtBytes(n ? dlSum / n : 0) + ' | Max: ' + duFmtBytes(dlMax);
+    if (ulStats) ulStats.textContent = 'Total: ' + duFmtBytes(ulSum) + ' | Avg: ' + duFmtBytes(n ? ulSum / n : 0) + ' | Max: ' + duFmtBytes(ulMax);
+
+    var W = Math.max(240, container.clientWidth || 560);
+    var H = 190, padL = 68, padR = 10, padT = 10, padB = 22;
+    var plotW = W - padL - padR, plotH = H - padT - padB;
+    var maxVal = Math.max(showDl ? dlMax : 0, showUl ? ulMax : 0);
+    var top = duNiceMax(maxVal || 1024);
+    var X = function(idx) { return n <= 1 ? padL + plotW / 2 : padL + (idx / (n - 1)) * plotW; };
+    var Y = function(v) { return padT + plotH - (Math.min(top, Math.max(0, v)) / top) * plotH; };
+
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" style="display:block;overflow:visible;">';
+    [0, 0.5, 1].forEach(function(f) {
+        var y = Y(top * f).toFixed(1);
+        svg += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y + '" y2="' + y + '" stroke="rgba(128,128,128,0.22)" stroke-width="1"></line>';
+        svg += '<text x="' + (padL - 8) + '" y="' + (parseFloat(y) + 4) + '" text-anchor="end" fill="currentColor" opacity="0.65" font-size="11">' + duFmtBytes(top * f) + '</text>';
     });
+    svg += '<text x="' + padL + '" y="' + (H - 4) + '" text-anchor="start" fill="currentColor" opacity="0.65" font-size="11">' + (data.start || '') + '</text>';
+    svg += '<text x="' + (W - padR) + '" y="' + (H - 4) + '" text-anchor="end" fill="currentColor" opacity="0.65" font-size="11">' + (data.end || '') + '</text>';
+
+    var drawLine = function(arr, color) {
+        if (arr.length === 0) return '';
+        if (arr.length === 1) return '<circle cx="' + X(0).toFixed(1) + '" cy="' + Y(arr[0]).toFixed(1) + '" r="3" fill="' + color + '"></circle>';
+        var d = '';
+        for (var j = 0; j < arr.length; j++) {
+            d += (j === 0 ? 'M' : 'L') + X(j).toFixed(1) + ' ' + Y(arr[j]).toFixed(1) + ' ';
+        }
+        return '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>';
+    };
+    if (showDl) svg += drawLine(dlArr, '#2563eb');
+    if (showUl) svg += drawLine(ulArr, '#16a34a');
+    svg += '<line class="du-cross" x1="0" x2="0" y1="' + padT + '" y2="' + (H - padB) + '" stroke="rgba(128,128,128,0.55)" stroke-width="1" style="display:none;"></line>';
+    svg += '<circle class="du-dot-dl" cx="0" cy="0" r="4" fill="#2563eb" style="display:none;"></circle>';
+    svg += '<circle class="du-dot-ul" cx="0" cy="0" r="4" fill="#16a34a" style="display:none;"></circle>';
+    svg += '</svg>';
+    svg += '<div class="popover du-tip" style="display:none;position:absolute;top:6px;pointer-events:none;z-index:10;padding:6px 10px;min-width:130px;font-size:12px;"></div>';
+    container.innerHTML = svg;
+
+    var cross = container.querySelector('.du-cross');
+    var dotDl = container.querySelector('.du-dot-dl');
+    var dotUl = container.querySelector('.du-dot-ul');
+    var tip = container.querySelector('.du-tip');
+    var move = function(e) {
+        if (n === 0) return;
+        var rect = container.getBoundingClientRect();
+        var clientX = e.clientX !== undefined ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
+        var relX = Math.max(padL, Math.min(W - padR, (clientX - rect.left) * (W / rect.width)));
+        var frac = plotW > 0 ? (relX - padL) / plotW : 0;
+        var idx = n <= 1 ? 0 : Math.round(frac * (n - 1));
+        var cx = X(idx);
+        cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.style.display = '';
+        if (showDl) { dotDl.setAttribute('cx', cx); dotDl.setAttribute('cy', Y(dlArr[idx])); dotDl.style.display = ''; } else { dotDl.style.display = 'none'; }
+        if (showUl) { dotUl.setAttribute('cx', cx); dotUl.setAttribute('cy', Y(ulArr[idx])); dotUl.style.display = ''; } else { dotUl.style.display = 'none'; }
+        var tipHtml = '<div class="text-muted du-num" style="margin-bottom:3px;">' + (labels[idx] || '') + '</div>';
+        if (showDl) tipHtml += '<div class="du-num"><span style="display:inline-block;width:9px;height:2px;background:#2563eb;vertical-align:middle;margin-right:5px;"></span>Down <strong>' + duFmtBytes(dlArr[idx]) + '</strong></div>';
+        if (showUl) tipHtml += '<div class="du-num"><span style="display:inline-block;width:9px;height:2px;background:#16a34a;vertical-align:middle;margin-right:5px;"></span>Up <strong>' + duFmtBytes(ulArr[idx]) + '</strong></div>';
+        tip.innerHTML = tipHtml;
+        tip.style.display = 'block';
+        var pxX = (cx / W) * rect.width;
+        var tw = tip.offsetWidth || 140;
+        tip.style.left = ((pxX + 12 + tw > rect.width) ? Math.max(4, pxX - 12 - tw) : (pxX + 12)) + 'px';
+    };
+    var leave = function() {
+        cross.style.display = 'none'; dotDl.style.display = 'none'; dotUl.style.display = 'none'; tip.style.display = 'none';
+    };
+    container.onpointermove = move;
+    container.onpointerleave = leave;
+    container.onpointercancel = leave;
 }
 
 $(document).ready(function() {
@@ -255,7 +313,16 @@ $(document).ready(function() {
         order: [[5, 'desc']]
     });
 
-    init7dChart();
+    duRenderHistoryChart();
+    $('#du_hist_range_group button').on('click', function() {
+        $('#du_hist_range_group button').removeClass('active btn-primary').addClass('btn-default').attr('aria-pressed', 'false');
+        $(this).addClass('active btn-primary').removeClass('btn-default').attr('aria-pressed', 'true');
+        duHistState.range = $(this).data('range');
+        duRenderHistoryChart();
+    });
+    window.addEventListener('resize', function() {
+        duRenderHistoryChart();
+    });
 
     $('#trafficModal').on('hidden.bs.modal', function () {
         closeTrafficModal();

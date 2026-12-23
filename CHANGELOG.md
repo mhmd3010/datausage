@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.6.0 — 2026-12-23
+
+### Added
+- **24h / 7d / 30d / 1y Usage History chart** on both admin **User Details** and customer **Usage History** pages (pure-SVG crosshair chart, blue Download / green Upload, clickable legend toggles, `Total / Avg / Max` summary).
+- Added `tbl_data_usage_hourly` table (DB schema `1.0.7`) to store hourly deltas with automatic 30-day pruning.
+
+### Changed
+- Extracted shared `data_usage_build_usage_charts()` helper reused by both admin and customer views, and removed the last Chart.js dependency from the plugin.
+- Renamed the customer dashboard card to **Monthly Usage**, matched its font size to adjacent cards, and anchored it immediately below **Account Information** regardless of theme column layout.
+- Cleaned up the customer **Daily Usage** box header (`Daily Usage` + `<Month>: <Total>` badge) and restored square table corners matching the core system.
+
 ## 1.5.3 — 2026-12-23
 
 ### Changed

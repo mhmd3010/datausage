@@ -17,8 +17,8 @@ if (defined('DATA_USAGE_PLUGIN_VERSION')) {
     return;
 }
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.5.3');
-define('DATA_USAGE_DB_VERSION', '1.0.6');
+define('DATA_USAGE_PLUGIN_VERSION', '1.6.0');
+define('DATA_USAGE_DB_VERSION', '1.0.7');
 define('DATA_USAGE_PLUGIN_DIR', __DIR__);
 
 if (function_exists('register_menu')) {
@@ -179,6 +179,22 @@ function data_usage_init_db()
         INDEX idx_event (event_type),
         INDEX idx_router (router_id),
         INDEX idx_user (username)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    // Hourly Usage Buckets Table (24h graph, auto-pruned after 30 days)
+    ORM::raw_execute("CREATE TABLE IF NOT EXISTS tbl_data_usage_hourly (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        usage_hour DATETIME NOT NULL,
+        router_id INT NOT NULL DEFAULT 0,
+        username VARCHAR(100) NOT NULL,
+        service VARCHAR(32) NOT NULL DEFAULT 'PPPoE',
+        bytes_in BIGINT UNSIGNED NOT NULL DEFAULT 0,
+        bytes_out BIGINT UNSIGNED NOT NULL DEFAULT 0,
+        total_bytes BIGINT UNSIGNED NOT NULL DEFAULT 0,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uk_hour_router_user_svc (usage_hour, router_id, username, service),
+        INDEX idx_hour (usage_hour),
+        INDEX idx_user_hour (username, usage_hour)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
     data_usage_set_config('data_usage_db_version', DATA_USAGE_DB_VERSION);
@@ -410,6 +426,28 @@ function data_usage_add_daily_delta($routerId, $username, $service, $mac, $delta
         ':bytes_out'   => $deltaOut,
         ':total_bytes' => $deltaTotal
     ]);
+
+    try {
+        $hourBucket = date('Y-m-d H:00:00');
+        $hStmt = ORM::get_db()->prepare("
+            INSERT INTO tbl_data_usage_hourly (usage_hour, router_id, username, service, bytes_in, bytes_out, total_bytes)
+            VALUES (:hour, :router_id, :username, :service, :bytes_in, :bytes_out, :total_bytes)
+            ON DUPLICATE KEY UPDATE
+                bytes_in = bytes_in + VALUES(bytes_in),
+                bytes_out = bytes_out + VALUES(bytes_out),
+                total_bytes = total_bytes + VALUES(total_bytes),
+                updated_at = CURRENT_TIMESTAMP
+        ");
+        $hStmt->execute([
+            ':hour'        => $hourBucket,
+            ':router_id'   => (int)$routerId,
+            ':username'    => $username,
+            ':service'     => $service,
+            ':bytes_in'    => $deltaIn,
+            ':bytes_out'   => $deltaOut,
+            ':total_bytes' => $deltaTotal
+        ]);
+    } catch (Exception $eH) {}
 }
 
 /**
@@ -1387,6 +1425,124 @@ function data_usage_get_customer_summary(array $usernames)
     return $out;
 }
 
+function data_usage_build_usage_charts(array $usernames, int $routerId = 0)
+{
+    $usernames = array_values(array_unique(array_filter(array_map('trim', $usernames))));
+    $empty = ['labels' => [], 'dl' => [], 'ul' => [], 'start' => '', 'end' => ''];
+    if (empty($usernames)) {
+        return ['24h' => $empty, '7d' => $empty, '30d' => $empty, '1y' => $empty];
+    }
+
+    $db = ORM::get_db();
+    $uPh = implode(',', array_fill(0, count($usernames), '?'));
+
+    // 24h hourly buckets
+    $hourlyByKey = [];
+    try {
+        $since24h = date('Y-m-d H:00:00', strtotime('-23 hours'));
+        $hSql = "SELECT usage_hour, SUM(bytes_in) AS b_in, SUM(bytes_out) AS b_out
+                 FROM tbl_data_usage_hourly
+                 WHERE username IN ({$uPh}) AND usage_hour >= ?";
+        $hParams = array_merge($usernames, [$since24h]);
+        if ($routerId > 0) {
+            $hSql .= " AND router_id = ?";
+            $hParams[] = $routerId;
+        }
+        $hSql .= " GROUP BY usage_hour";
+        $hStmt = $db->prepare($hSql);
+        $hStmt->execute($hParams);
+        foreach ($hStmt->fetchAll(PDO::FETCH_ASSOC) as $hr) {
+            $hourlyByKey[$hr['usage_hour']] = ['in' => (float) $hr['b_in'], 'out' => (float) $hr['b_out']];
+        }
+    } catch (Exception $eH) {}
+
+    $s24 = $empty;
+    for ($i = 23; $i >= 0; $i--) {
+        $ts = strtotime("-{$i} hours");
+        $hKey = date('Y-m-d H:00:00', $ts);
+        $s24['labels'][] = date('d M H:00', $ts);
+        $s24['dl'][] = round($hourlyByKey[$hKey]['out'] ?? 0);
+        $s24['ul'][] = round($hourlyByKey[$hKey]['in'] ?? 0);
+        if ($i === 23) $s24['start'] = date('H:00', $ts);
+        if ($i === 0) $s24['end'] = date('H:00', $ts);
+    }
+
+    // 30d daily (also covers 7d)
+    $dailyByDate = [];
+    try {
+        $since30d = date('Y-m-d', strtotime('-29 days'));
+        $dSql = "SELECT usage_date, SUM(bytes_in) AS b_in, SUM(bytes_out) AS b_out
+                 FROM tbl_data_usage_daily
+                 WHERE username IN ({$uPh}) AND usage_date >= ?";
+        $dParams = array_merge($usernames, [$since30d]);
+        if ($routerId > 0) {
+            $dSql .= " AND router_id = ?";
+            $dParams[] = $routerId;
+        }
+        $dSql .= " GROUP BY usage_date";
+        $dStmt = $db->prepare($dSql);
+        $dStmt->execute($dParams);
+        foreach ($dStmt->fetchAll(PDO::FETCH_ASSOC) as $dr) {
+            $dailyByDate[$dr['usage_date']] = ['in' => (float) $dr['b_in'], 'out' => (float) $dr['b_out']];
+        }
+    } catch (Exception $eD) {}
+
+    $s7 = $empty;
+    for ($i = 6; $i >= 0; $i--) {
+        $ts = strtotime("-{$i} days");
+        $dKey = date('Y-m-d', $ts);
+        $s7['labels'][] = date('d M', $ts);
+        $s7['dl'][] = round($dailyByDate[$dKey]['out'] ?? 0);
+        $s7['ul'][] = round($dailyByDate[$dKey]['in'] ?? 0);
+        if ($i === 6) $s7['start'] = date('d M', $ts);
+        if ($i === 0) $s7['end'] = date('d M', $ts);
+    }
+
+    $s30 = $empty;
+    for ($i = 29; $i >= 0; $i--) {
+        $ts = strtotime("-{$i} days");
+        $dKey = date('Y-m-d', $ts);
+        $s30['labels'][] = date('d M', $ts);
+        $s30['dl'][] = round($dailyByDate[$dKey]['out'] ?? 0);
+        $s30['ul'][] = round($dailyByDate[$dKey]['in'] ?? 0);
+        if ($i === 29) $s30['start'] = date('d M', $ts);
+        if ($i === 0) $s30['end'] = date('d M', $ts);
+    }
+
+    // 1y monthly buckets
+    $monthlyByKey = [];
+    try {
+        $sinceYear = date('Y-m-01', strtotime('-11 months'));
+        $ySql = "SELECT DATE_FORMAT(usage_date, '%Y-%m') AS ym, SUM(bytes_in) AS b_in, SUM(bytes_out) AS b_out
+                 FROM tbl_data_usage_daily
+                 WHERE username IN ({$uPh}) AND usage_date >= ?";
+        $yParams = array_merge($usernames, [$sinceYear]);
+        if ($routerId > 0) {
+            $ySql .= " AND router_id = ?";
+            $yParams[] = $routerId;
+        }
+        $ySql .= " GROUP BY ym";
+        $yStmt = $db->prepare($ySql);
+        $yStmt->execute($yParams);
+        foreach ($yStmt->fetchAll(PDO::FETCH_ASSOC) as $mr) {
+            $monthlyByKey[$mr['ym']] = ['in' => (float) $mr['b_in'], 'out' => (float) $mr['b_out']];
+        }
+    } catch (Exception $eY) {}
+
+    $s1y = $empty;
+    for ($i = 11; $i >= 0; $i--) {
+        $ts = strtotime(date('Y-m-01') . " -{$i} months");
+        $ymKey = date('Y-m', $ts);
+        $s1y['labels'][] = date('M Y', $ts);
+        $s1y['dl'][] = round($monthlyByKey[$ymKey]['out'] ?? 0);
+        $s1y['ul'][] = round($monthlyByKey[$ymKey]['in'] ?? 0);
+        if ($i === 11) $s1y['start'] = date('M Y', $ts);
+        if ($i === 0) $s1y['end'] = date('M Y', $ts);
+    }
+
+    return ['24h' => $s24, '7d' => $s7, '30d' => $s30, '1y' => $s1y];
+}
+
 function data_usage_hook_view_customer()
 {
     global $ui, $routes, $customer;
@@ -1536,6 +1692,7 @@ function data_usage_customer()
     $ui->assign('monthName', date('F Y'));
     $ui->assign('monthCurFmt', data_usage_format_bytes($summary['month_cur']));
     $ui->assign('dailyRows', $dailyRows);
+    $ui->assign('usageChartsJson', json_encode(data_usage_build_usage_charts($usernames, 0)));
 
     data_usage_ensure_template_dir();
     $ui->display('data_usage/customer_usage.tpl');
@@ -2246,25 +2403,7 @@ function data_usage_user()
         $dailyFormatted[] = $dItem;
     }
 
-    // Last 30 days series for bar chart (oldest -> newest, zero extra DB queries)
-    $dailyByDate = [];
-    foreach ($dailyFormatted as $df) {
-        $dt = $df['usage_date'];
-        if (!isset($dailyByDate[$dt])) {
-            $dailyByDate[$dt] = ['in' => 0.0, 'out' => 0.0];
-        }
-        $dailyByDate[$dt]['in'] += (float) $df['bytes_in'];
-        $dailyByDate[$dt]['out'] += (float) $df['bytes_out'];
-    }
-    $chart7Labels = [];
-    $chart7Down = [];
-    $chart7Up = [];
-    for ($i = 29; $i >= 0; $i--) {
-        $dKey = date('Y-m-d', strtotime("-{$i} days"));
-        $chart7Labels[] = date('d M', strtotime($dKey));
-        $chart7Up[] = round(($dailyByDate[$dKey]['in'] ?? 0) / 1048576, 2);
-        $chart7Down[] = round(($dailyByDate[$dKey]['out'] ?? 0) / 1048576, 2);
-    }
+    $usageCharts = data_usage_build_usage_charts([$username], $routerId);
 
     // Find default router and service for this user
     $latestQuery = ORM::for_table('tbl_data_usage_sessions')->where('username', $username);
@@ -2319,11 +2458,7 @@ function data_usage_user()
     $ui->assign('orderby', $orderby);
     $ui->assign('sessions', $sessionsFormatted);
     $ui->assign('dailySummary', $dailyFormatted);
-    $ui->assign('chart7Json', json_encode([
-        'labels'   => $chart7Labels,
-        'download' => $chart7Down,
-        'upload'   => $chart7Up,
-    ]));
+    $ui->assign('usageChartsJson', json_encode($usageCharts));
     $ui->assign('allTimeBytesFmt', data_usage_format_bytes($allTimeBytes));
     $ui->assign('monthlyBytesFmt', $monthlyBytesFmt);
     $ui->assign('currentMonthName', date('F'));
@@ -3200,6 +3335,9 @@ function data_usage_auto_prune_logs()
     if ($retention > 0) {
         ORM::raw_execute("DELETE FROM tbl_data_usage_logs WHERE log_time < DATE_SUB(NOW(), INTERVAL " . (int)$retention . " DAY)");
     }
+    try {
+        ORM::raw_execute("DELETE FROM tbl_data_usage_hourly WHERE usage_hour < DATE_SUB(NOW(), INTERVAL 30 DAY)");
+    } catch (Exception $e) {}
 }
 
 /**
