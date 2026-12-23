@@ -4,9 +4,9 @@
     {include file="data_usage/_nav.tpl" duTab="scripts" duPageTitle="Settings" duBackUrl="{$_url}plugin/data_usage_admin"}
 
     <div class="box box-primary">
-        <div class="box-header with-border">
-            <h3 class="box-title">Cron &amp; Retention</h3>
-            <div class="box-tools pull-right">
+        <div class="box-header with-border" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">
+            <h3 class="box-title" style="margin:0;">Cron &amp; Retention</h3>
+            <div>
                 {if !empty($cronInfo['last_run'])}
                     <span class="label {if $cronInfo['status'] == 'active'}label-success{else}label-warning{/if} du-num">
                         Last run: {$cronInfo['last_run']} {if $cronInfo['ago']}({$cronInfo['ago']}){/if}
@@ -54,9 +54,9 @@
     </div>
 
     <div class="box box-primary">
-        <div class="box-header with-border">
-            <h3 class="box-title">Router Setup</h3>
-            <div class="box-tools pull-right">
+        <div class="box-header with-border" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">
+            <h3 class="box-title" style="margin:0;">Router Setup</h3>
+            <div>
                 <span class="label {if $routerOnline}label-success{else}label-danger{/if}">
                     {if $routerOnline}Connected{else}Offline{/if}
                 </span>

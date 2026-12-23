@@ -17,7 +17,7 @@ if (defined('DATA_USAGE_PLUGIN_VERSION')) {
     return;
 }
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.5.0');
+define('DATA_USAGE_PLUGIN_VERSION', '1.5.1');
 define('DATA_USAGE_DB_VERSION', '1.0.6');
 define('DATA_USAGE_PLUGIN_DIR', __DIR__);
 
@@ -2588,7 +2588,7 @@ function data_usage_logs()
 
     $ui->assign('_system_menu', 'plugin/data_usage_admin');
     $ui->assign('_admin', $admin);
-    $ui->assign('_title', 'Data Usage - Event Logs');
+    $ui->assign('_title', 'Data Usage - Logs');
 
     $ui->assign('xheader', '<link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/1.11.3/css/dataTables.bootstrap.min.css">');
     $ui->assign('xfooter', '<script src="https://cdn.datatables.net/1.11.3/js/jquery.dataTables.min.js"></script><script src="https://cdn.datatables.net/1.11.3/js/dataTables.bootstrap.min.js"></script>');

@@ -30,37 +30,46 @@
         <div id="du-cv-traffic-box" style="display:none;">
             <hr>
             <div class="clearfix" style="margin-bottom:6px;">
-                <span id="du-cv-leg-dl" role="button" tabindex="0" style="cursor:pointer;"><span style="display:inline-block;width:10px;height:2px;background:#2563eb;vertical-align:middle;margin-right:4px;"></span>Download <strong id="du-cv-dl">0 bps</strong></span>
-                &nbsp;&nbsp;
-                <span id="du-cv-leg-ul" role="button" tabindex="0" style="cursor:pointer;"><span style="display:inline-block;width:10px;height:2px;background:#16a34a;vertical-align:middle;margin-right:4px;"></span>Upload <strong id="du-cv-ul">0 bps</strong></span>
+                <button type="button" id="du-cv-leg-dl" class="btn btn-xs btn-link" aria-pressed="true" style="color:inherit;text-decoration:none;padding:0 4px 0 0;"><span style="display:inline-block;width:10px;height:2px;background:#2563eb;vertical-align:middle;margin-right:4px;"></span>Download <strong id="du-cv-dl">0 bps</strong></button>
+                <button type="button" id="du-cv-leg-ul" class="btn btn-xs btn-link" aria-pressed="true" style="color:inherit;text-decoration:none;padding:0 4px;"><span style="display:inline-block;width:10px;height:2px;background:#16a34a;vertical-align:middle;margin-right:4px;"></span>Upload <strong id="du-cv-ul">0 bps</strong></button>
                 <small id="du-cv-tstate" class="text-muted pull-right"></small>
             </div>
             <div id="du-cv-svg-plot" style="position:relative;width:100%;height:140px;touch-action:none;"></div>
         </div>
     </div>
-    <div class="box-footer text-right">
-        {if $duConn.routerId > 0}
-            <button type="button" id="du-cv-refresh-btn" class="btn btn-sm btn-default">
-                <i class="fa fa-refresh" aria-hidden="true"></i> Refresh
-            </button>
-            <button type="button" id="du-cv-traffic-btn" class="btn btn-sm btn-info"{if !$duConn.online} disabled title="User is offline"{/if}>
-                <i class="fa fa-tachometer" aria-hidden="true"></i> Live Traffic
-            </button>
-            <form id="du-cv-disconnect-form" method="POST" action="{$duConn.disconnectUrl|escape}" style="display:inline-block;margin:0;">
-                <input type="hidden" name="csrf_token" value="{$duConn.csrfToken|escape}">
-                <input type="hidden" name="session_id" id="du-cv-dc-sid" value="{$duConn.sessionId|escape}">
-                <input type="hidden" name="router_id" value="{$duConn.routerId}">
-                <input type="hidden" name="username" value="{$duConn.username|escape}">
-                <input type="hidden" name="customer_id" value="{$duConn.customerId}">
-                <input type="hidden" name="redirect_to" value="customer_view">
-                <button type="button" id="du-cv-disconnect-btn" class="btn btn-sm btn-danger"{if !$duConn.online} disabled title="User is offline"{/if}>
-                    <i class="fa fa-power-off" aria-hidden="true"></i> Disconnect
-                </button>
-            </form>
-        {/if}
-        <a href="{$duConn.detailsUrl|escape}" class="btn btn-sm btn-primary">
-            <i class="fa fa-line-chart" aria-hidden="true"></i> Details
-        </a>
+    <div class="box-footer">
+        <div class="row" style="margin-left:-3px;margin-right:-3px;">
+            {if $duConn.routerId > 0}
+                <div class="col-xs-6" style="padding-left:3px;padding-right:3px;margin-bottom:6px;">
+                    <button type="button" id="du-cv-refresh-btn" class="btn btn-sm btn-default btn-block">
+                        <i class="fa fa-refresh" aria-hidden="true"></i> Refresh
+                    </button>
+                </div>
+                <div class="col-xs-6" style="padding-left:3px;padding-right:3px;margin-bottom:6px;">
+                    <button type="button" id="du-cv-traffic-btn" class="btn btn-sm btn-info btn-block"{if !$duConn.online} disabled title="User is offline"{/if}>
+                        <i class="fa fa-tachometer" aria-hidden="true"></i> Traffic
+                    </button>
+                </div>
+                <div class="col-xs-6" style="padding-left:3px;padding-right:3px;">
+                    <form id="du-cv-disconnect-form" method="POST" action="{$duConn.disconnectUrl|escape}" style="margin:0;">
+                        <input type="hidden" name="csrf_token" value="{$duConn.csrfToken|escape}">
+                        <input type="hidden" name="session_id" id="du-cv-dc-sid" value="{$duConn.sessionId|escape}">
+                        <input type="hidden" name="router_id" value="{$duConn.routerId}">
+                        <input type="hidden" name="username" value="{$duConn.username|escape}">
+                        <input type="hidden" name="customer_id" value="{$duConn.customerId}">
+                        <input type="hidden" name="redirect_to" value="customer_view">
+                        <button type="button" id="du-cv-disconnect-btn" class="btn btn-sm btn-danger btn-block"{if !$duConn.online} disabled title="User is offline"{/if}>
+                            <i class="fa fa-power-off" aria-hidden="true"></i> Disconnect
+                        </button>
+                    </form>
+                </div>
+            {/if}
+            <div class="{if $duConn.routerId > 0}col-xs-6{else}col-xs-12{/if}" style="padding-left:3px;padding-right:3px;">
+                <a href="{$duConn.detailsUrl|escape}" class="btn btn-sm btn-primary btn-block">
+                    <i class="fa fa-line-chart" aria-hidden="true"></i> Details
+                </a>
+            </div>
+        </div>
     </div>
 </div>
 <script>
@@ -94,6 +103,7 @@ var duConnCfg = {$duConnCfg};
             showDl = !showDl;
             legDl.style.opacity = showDl ? '1' : '0.4';
             legDl.style.textDecoration = showDl ? 'none' : 'line-through';
+            legDl.setAttribute('aria-pressed', showDl ? 'true' : 'false');
             renderSvgChart();
         });
         if (legUl) legUl.addEventListener('click', function() {
@@ -101,6 +111,7 @@ var duConnCfg = {$duConnCfg};
             showUl = !showUl;
             legUl.style.opacity = showUl ? '1' : '0.4';
             legUl.style.textDecoration = showUl ? 'none' : 'line-through';
+            legUl.setAttribute('aria-pressed', showUl ? 'true' : 'false');
             renderSvgChart();
         });
 
@@ -167,7 +178,7 @@ var duConnCfg = {$duConnCfg};
             clearTimeout(tTimer);
             var st = document.getElementById('du-cv-tstate');
             if (st) st.textContent = msg || 'Stopped';
-            if (tBtn) tBtn.innerHTML = '<i class="fa fa-tachometer" aria-hidden="true"></i> Live Traffic';
+            if (tBtn) tBtn.innerHTML = '<i class="fa fa-tachometer" aria-hidden="true"></i> Traffic';
         }
 
         function formatBps(bps) {
@@ -330,7 +341,7 @@ var duConnCfg = {$duConnCfg};
                 ensureChart();
                 tRunning = true;
                 tEnd = Date.now() + 30000;
-                tBtn.innerHTML = '<i class="fa fa-stop" aria-hidden="true"></i> Stop Traffic';
+                tBtn.innerHTML = '<i class="fa fa-stop" aria-hidden="true"></i> Stop';
                 document.getElementById('du-cv-tstate').textContent = 'Connecting...';
                 pollT();
             });

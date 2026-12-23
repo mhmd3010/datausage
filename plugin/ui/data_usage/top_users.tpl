@@ -41,40 +41,40 @@
             <h3 class="box-title">Top 50 Users</h3>
         </div>
         <div class="box-body">
-            <div class="well well-sm">
-                <form method="GET" action="{$_url}plugin/data_usage_top_users" class="form-inline du-filter-bar">
-                    <input type="hidden" name="_route" value="plugin/data_usage_top_users">
-                    <div class="du-filter-group">
-                        <label for="du_top_period">Period</label>
-                        <select id="du_top_period" name="period" class="form-control input-sm">
-                            <option value="today" {if $period == 'today'}selected{/if}>Today</option>
-                            <option value="7d" {if $period == '7d'}selected{/if}>Last 7 Days</option>
-                            <option value="month" {if $period == 'month'}selected{/if}>This Month</option>
-                            <option value="30d" {if $period == '30d'}selected{/if}>Last 30 Days</option>
-                        </select>
-                    </div>
-                    <div class="du-filter-group">
-                        <label for="du_top_router">Router</label>
-                        <select id="du_top_router" name="router" class="form-control input-sm">
-                            <option value="0">All Routers</option>
-                            {foreach $routers as $r}
-                                <option value="{$r->id}" {if $filterRouter == $r->id}selected{/if}>{$r->name|escape}</option>
-                            {/foreach}
-                        </select>
-                    </div>
-                    <div class="du-filter-group">
-                        <label for="du_top_service">Service</label>
-                        <select id="du_top_service" name="service" class="form-control input-sm">
-                            <option value="" {if $filterService == ''}selected{/if}>All</option>
-                            <option value="PPPoE" {if $filterService == 'PPPoE'}selected{/if}>PPPoE</option>
-                            <option value="Hotspot" {if $filterService == 'Hotspot'}selected{/if}>Hotspot</option>
-                        </select>
-                    </div>
-                    <button type="submit" class="btn btn-sm btn-primary">
+            <form method="GET" action="{$_url}plugin/data_usage_top_users" class="du-filter-bar" style="margin-bottom:14px;">
+                <input type="hidden" name="_route" value="plugin/data_usage_top_users">
+                <div class="form-group du-filter-select">
+                    <label for="du_top_period">Period</label>
+                    <select id="du_top_period" name="period" class="form-control">
+                        <option value="today" {if $period == 'today'}selected{/if}>Today</option>
+                        <option value="7d" {if $period == '7d'}selected{/if}>Last 7 Days</option>
+                        <option value="month" {if $period == 'month'}selected{/if}>This Month</option>
+                        <option value="30d" {if $period == '30d'}selected{/if}>Last 30 Days</option>
+                    </select>
+                </div>
+                <div class="form-group du-filter-select">
+                    <label for="du_top_router">Router</label>
+                    <select id="du_top_router" name="router" class="form-control">
+                        <option value="0">All Routers</option>
+                        {foreach $routers as $r}
+                            <option value="{$r->id}" {if $filterRouter == $r->id}selected{/if}>{$r->name|escape}</option>
+                        {/foreach}
+                    </select>
+                </div>
+                <div class="form-group du-filter-select">
+                    <label for="du_top_service">Service</label>
+                    <select id="du_top_service" name="service" class="form-control">
+                        <option value="" {if $filterService == ''}selected{/if}>All</option>
+                        <option value="PPPoE" {if $filterService == 'PPPoE'}selected{/if}>PPPoE</option>
+                        <option value="Hotspot" {if $filterService == 'Hotspot'}selected{/if}>Hotspot</option>
+                    </select>
+                </div>
+                <div class="form-group du-filter-action">
+                    <button type="submit" class="btn btn-primary">
                         <i class="fa fa-filter" aria-hidden="true"></i> Filter
                     </button>
-                </form>
-            </div>
+                </div>
+            </form>
 
             <div class="table-responsive">
                 <table class="table table-bordered table-striped table-hover du-table">

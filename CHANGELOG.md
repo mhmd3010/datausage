@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.5.1 — 2026-12-23
+
+### Changed
+- Matched the core system's compact scrollable nav bar and moved **Sync All** into the nav bar (removed the separate button below the router cards).
+- Matched the core system's stacked full-width filter layout on **Top Users** and **Logs** (no nested `.well` box).
+- Removed the duplicate page heading inside `_nav.tpl` so only PHPNuxBill's main heading shows.
+- Renamed **System Events** / **Data Usage - Event Logs** to **Logs**.
+- Removed the redundant **Online** badge next to **Users & Sessions**.
+- Switched the `customers/view` footer actions to a clean Bootstrap 3 `col-xs-6` 2×2 grid.
+
+### Fixed
+- Fixed overlapping `.box-tools` buttons and titles on mobile (`360px`) across Dashboard, User Details, Logs, and Settings.
+- Fixed colliding x-axis date labels on the **Last 30 Days Usage** bar chart on mobile (`4` ticks under `576px`).
+- Converted live traffic legend toggles to native `<button type="button" aria-pressed="...">` for keyboard accessibility.
+
 ## 1.5.0 — 2026-12-23
 
 ### Added

@@ -5,20 +5,20 @@
 
     <div class="box box-default">
         <div class="box-body">
-            <form method="GET" action="{$_url}plugin/data_usage_logs" class="form-inline du-filter-bar">
+            <form method="GET" action="{$_url}plugin/data_usage_logs" class="du-filter-bar">
                 <input type="hidden" name="_route" value="plugin/data_usage_logs">
-                <div class="du-filter-group">
+                <div class="form-group du-filter-select">
                     <label for="du_log_router">Router</label>
-                    <select id="du_log_router" name="router_id" class="form-control input-sm">
+                    <select id="du_log_router" name="router_id" class="form-control">
                         <option value="0">All Routers</option>
                         {foreach $routers as $r}
                             <option value="{$r->id}" {if $filterRouter == $r->id}selected{/if}>{$r->name|escape}</option>
                         {/foreach}
                     </select>
                 </div>
-                <div class="du-filter-group">
+                <div class="form-group du-filter-select">
                     <label for="du_log_event">Event</label>
-                    <select id="du_log_event" name="event_type" class="form-control input-sm">
+                    <select id="du_log_event" name="event_type" class="form-control">
                         <option value="">All Events</option>
                         <option value="batch-sync" {if $filterEvent == 'batch-sync'}selected{/if}>Batch Sync</option>
                         <option value="session-start" {if $filterEvent == 'session-start'}selected{/if}>Connected</option>
@@ -32,9 +32,9 @@
                         <option value="webhook-error" {if $filterEvent == 'webhook-error'}selected{/if}>Errors</option>
                     </select>
                 </div>
-                <div class="du-filter-group">
+                <div class="form-group du-filter-select">
                     <label for="du_log_status">Status</label>
-                    <select id="du_log_status" name="status" class="form-control input-sm">
+                    <select id="du_log_status" name="status" class="form-control">
                         <option value="">All Statuses</option>
                         <option value="success" {if $filterStatus == 'success'}selected{/if}>Success</option>
                         <option value="info" {if $filterStatus == 'info'}selected{/if}>Info</option>
@@ -42,22 +42,24 @@
                         <option value="error" {if $filterStatus == 'error'}selected{/if}>Error</option>
                     </select>
                 </div>
-                <div class="du-filter-group">
+                <div class="form-group du-filter-q">
                     <label for="du_log_search">Search</label>
-                    <input type="text" id="du_log_search" name="search" class="form-control input-sm" placeholder="User, details, IP" value="{$search|escape}">
+                    <input type="text" id="du_log_search" name="search" class="form-control" placeholder="User, details, IP" value="{$search|escape}">
                 </div>
-                <button type="submit" class="btn btn-primary btn-sm">
-                    <i class="fa fa-filter" aria-hidden="true"></i> Filter
-                </button>
-                <a href="{$_url}plugin/data_usage_logs" class="btn btn-default btn-sm">Reset</a>
+                <div class="form-group du-filter-action">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-filter" aria-hidden="true"></i> Filter
+                    </button>
+                    <a href="{$_url}plugin/data_usage_logs" class="btn btn-default">Reset</a>
+                </div>
             </form>
         </div>
     </div>
 
     <div class="box box-primary">
-        <div class="box-header with-border">
-            <h3 class="box-title">System Events</h3>
-            <div class="box-tools pull-right">
+        <div class="box-header with-border" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;">
+            <h3 class="box-title" style="margin:0;">Logs</h3>
+            <div style="display:flex;align-items:center;gap:4px;">
                 <button type="button" class="btn btn-xs btn-default" onclick="window.location.reload();">
                     <i class="fa fa-refresh" aria-hidden="true"></i> Refresh
                 </button>

@@ -1,11 +1,7 @@
 {include file="sections/header.tpl"}
 
 <div class="du-wrap">
-    {if $targetRouter}
-        {include file="data_usage/_nav.tpl" duTab="dashboard" duPageTitle="User: {$username} ({$targetRouter->name})" duBackUrl="{$_url}plugin/data_usage_admin&router={$targetRouter->id}"}
-    {else}
-        {include file="data_usage/_nav.tpl" duTab="dashboard" duPageTitle="User: {$username}" duBackUrl="{$_url}plugin/data_usage_admin"}
-    {/if}
+    {include file="data_usage/_nav.tpl" duTab="dashboard" duPageTitle="User Details" duBackUrl="{if $targetRouter}{$_url}plugin/data_usage_admin&router={$targetRouter->id}{else}{$_url}plugin/data_usage_admin{/if}"}
 
     <div class="row">
         <div class="col-sm-6 col-xs-12">
@@ -44,7 +40,9 @@
     <div class="box box-primary">
         <div class="box-header with-border">
             <h3 class="box-title">Recent Sessions (Last 100)</h3>
-            <div class="box-tools pull-right">
+        </div>
+        <div class="box-body">
+            <div class="du-filter-bar" style="margin-bottom:12px;">
                 {if !empty($routers) && count($routers) > 0}
                     <button type="button" class="btn btn-xs btn-default" onclick="checkLiveStatus('{$username|escape:'javascript'}', '{$userRouterId}', 'all', this)">
                         <i class="fa fa-refresh" aria-hidden="true"></i> Check Live Status
@@ -59,8 +57,6 @@
                     </button>
                 {/if}
             </div>
-        </div>
-        <div class="box-body">
             <div class="table-responsive">
                 <table id="datatable" class="table table-bordered table-striped table-hover du-table" width="100%">
                     <thead>
@@ -158,9 +154,8 @@
                             <option value="200" selected>200 pts</option>
                         </select>
                         <span class="pull-right du-num">
-                            <span id="tm_leg_dl" role="button" tabindex="0" onclick="duToggleSeries('dl')" style="cursor:pointer;"><span style="display:inline-block;width:10px;height:2px;background:#2563eb;vertical-align:middle;margin-right:4px;"></span>Download <strong id="tm_download_rate">0 bps</strong></span>
-                            &nbsp;&nbsp;
-                            <span id="tm_leg_ul" role="button" tabindex="0" onclick="duToggleSeries('ul')" style="cursor:pointer;"><span style="display:inline-block;width:10px;height:2px;background:#16a34a;vertical-align:middle;margin-right:4px;"></span>Upload <strong id="tm_upload_rate">0 bps</strong></span>
+                            <button type="button" id="tm_leg_dl" class="btn btn-xs btn-link" aria-pressed="true" onclick="duToggleSeries('dl')" style="color:inherit;text-decoration:none;padding:0 4px;"><span style="display:inline-block;width:10px;height:2px;background:#2563eb;vertical-align:middle;margin-right:4px;"></span>Download <strong id="tm_download_rate">0 bps</strong></button>
+                            <button type="button" id="tm_leg_ul" class="btn btn-xs btn-link" aria-pressed="true" onclick="duToggleSeries('ul')" style="color:inherit;text-decoration:none;padding:0 4px;"><span style="display:inline-block;width:10px;height:2px;background:#16a34a;vertical-align:middle;margin-right:4px;"></span>Upload <strong id="tm_upload_rate">0 bps</strong></button>
                         </span>
                     </div>
                     <div id="tm_svg_plot" style="position:relative;width:100%;height:190px;touch-action:none;"></div>
@@ -248,7 +243,7 @@ function init7dChart() {
                 }
             },
             scales: {
-                x: { stacked: true, afterFit: function(axis) { axis.height = 24; }, grid: { display: false }, ticks: { maxRotation: 0, minRotation: 0, autoSkip: true, maxTicksLimit: 8 } },
+                x: { stacked: true, afterFit: function(axis) { axis.height = 24; }, grid: { display: false }, ticks: { maxRotation: 0, minRotation: 0, autoSkip: true, maxTicksLimit: window.innerWidth < 576 ? 4 : 8 } },
                 y: {
                     stacked: true,
                     beginAtZero: true,
@@ -378,8 +373,8 @@ function duToggleSeries(key) {
     }
     var ld = document.getElementById('tm_leg_dl');
     var lu = document.getElementById('tm_leg_ul');
-    if (ld) { ld.style.opacity = tmState.showDl ? '1' : '0.4'; ld.style.textDecoration = tmState.showDl ? 'none' : 'line-through'; }
-    if (lu) { lu.style.opacity = tmState.showUl ? '1' : '0.4'; lu.style.textDecoration = tmState.showUl ? 'none' : 'line-through'; }
+    if (ld) { ld.style.opacity = tmState.showDl ? '1' : '0.4'; ld.style.textDecoration = tmState.showDl ? 'none' : 'line-through'; ld.setAttribute('aria-pressed', tmState.showDl ? 'true' : 'false'); }
+    if (lu) { lu.style.opacity = tmState.showUl ? '1' : '0.4'; lu.style.textDecoration = tmState.showUl ? 'none' : 'line-through'; lu.setAttribute('aria-pressed', tmState.showUl ? 'true' : 'false'); }
     updateChartData();
 }
 

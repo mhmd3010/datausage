@@ -14,21 +14,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
     margin-block-end: 16px;
-}
-.du-wrap .du-nav-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-}
-.du-wrap .du-nav-title {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 600;
-    line-height: 1.25;
 }
 .du-wrap .du-nav-tabs {
     display: flex;
@@ -46,6 +33,13 @@
     display: none;
 }
 .du-wrap .du-nav-tabs > .btn,
+.du-wrap .du-nav-tabs > form > .btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 4px 8px;
+    font-size: 11px;
+    line-height: 1.3;
+}
 .du-wrap .du-nav-tabs > form {
     flex: 0 0 auto;
     margin: 0;
@@ -79,8 +73,22 @@
 .du-wrap .du-filter-bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
+    align-items: flex-end;
+    gap: 8px;
+}
+.du-wrap .du-filter-bar .form-group {
+    margin-block-end: 0;
+}
+.du-wrap .du-filter-bar .du-filter-q {
+    flex: 1 1 180px;
+    min-width: 140px;
+}
+.du-wrap .du-filter-bar .du-filter-select {
+    flex: 0 1 150px;
+    min-width: 120px;
+}
+.du-wrap .du-filter-bar .du-filter-action {
+    flex: 0 0 auto;
 }
 .du-wrap .du-filter-group {
     display: inline-flex;
@@ -98,44 +106,76 @@
     width: 100%;
 }
 @media (max-width: 767px) {
+    .du-wrap .box-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 10px;
+    }
+    .du-wrap .box-header > .box-title {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+    .du-wrap .box-header > .box-tools {
+        position: static;
+        float: none !important;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        margin-top: 0;
+        margin-inline-start: auto;
+    }
+    .du-wrap .du-filter-bar .du-filter-q,
+    .du-wrap .du-filter-bar .du-filter-select,
+    .du-wrap .du-filter-bar .du-filter-action {
+        flex: 1 1 100%;
+    }
     .du-wrap .form-control,
     .du-wrap select,
     .du-wrap input[type="text"],
     .du-wrap input[type="number"],
     .du-wrap input[type="date"] {
         font-size: 16px;
+        min-height: 44px;
     }
 }
 {/literal}</style>
 
-<div class="du-nav">
-    <div class="du-nav-left">
+<nav class="du-nav" aria-label="Data Usage navigation">
+    <div class="du-nav-tabs">
         {if !empty($duBackUrl)}
             <a href="{$duBackUrl}" class="btn btn-sm btn-default">
                 <i class="fa fa-arrow-left" aria-hidden="true"></i> Back
             </a>
         {/if}
-        <h3 class="du-nav-title du-page-title">
-            <i class="fa fa-area-chart text-primary" aria-hidden="true"></i> {$duPageTitle|default:'Data Usage'}
-        </h3>
-    </div>
-    <nav class="du-nav-tabs" aria-label="Data Usage navigation">
-        <a class="btn btn-sm {if $duTab == 'dashboard'}btn-primary{else}btn-default{/if}" href="{$_url}plugin/data_usage_admin">
+        <a class="btn btn-sm btn-primary{if $duTab == 'dashboard'} active{/if}" href="{$_url}plugin/data_usage_admin">
             <i class="fa fa-dashboard" aria-hidden="true"></i> Dashboard
         </a>
         {* History tab temporarily hidden
-        <a class="btn btn-sm {if $duTab == 'history'}btn-primary{else}btn-default{/if}" href="{$_url}plugin/data_usage_history">
+        <a class="btn btn-sm btn-info{if $duTab == 'history'} active{/if}" href="{$_url}plugin/data_usage_history">
             <i class="fa fa-calendar" aria-hidden="true"></i> History
         </a>
         *}
-        <a class="btn btn-sm {if $duTab == 'top_users'}btn-primary{else}btn-default{/if}" href="{$_url}plugin/data_usage_top_users">
+        <a class="btn btn-sm btn-info{if $duTab == 'top_users'} active{/if}" href="{$_url}plugin/data_usage_top_users">
             <i class="fa fa-trophy" aria-hidden="true"></i> Top Users
         </a>
-        <a class="btn btn-sm {if $duTab == 'logs'}btn-primary{else}btn-default{/if}" href="{$_url}plugin/data_usage_logs">
+        <a class="btn btn-sm btn-info{if $duTab == 'logs'} active{/if}" href="{$_url}plugin/data_usage_logs">
             <i class="fa fa-list-alt" aria-hidden="true"></i> Logs
         </a>
-        <a class="btn btn-sm {if $duTab == 'scripts'}btn-primary{else}btn-default{/if}" href="{$_url}plugin/data_usage_scripts">
+        <a class="btn btn-sm btn-warning{if $duTab == 'scripts'} active{/if}" href="{$_url}plugin/data_usage_scripts">
             <i class="fa fa-cogs" aria-hidden="true"></i> Settings
         </a>
-    </nav>
-</div>
+        {if $duTab == 'dashboard' && (!isset($filterRouter) || $filterRouter == 0) && !empty($csrf_token)}
+            <form id="syncAllForm" method="POST" action="{$_url}plugin/data_usage_sync" class="du-inline-form">
+                <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                <input type="hidden" name="router_id" value="0">
+                <button type="button" class="btn btn-sm btn-success" onclick="confirmSyncAll()">
+                    <i class="fa fa-refresh" aria-hidden="true"></i> Sync All
+                </button>
+            </form>
+        {/if}
+    </div>
+</nav>
