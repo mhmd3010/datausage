@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.1 — 2026-12-24
+
+### Changed
+- Polished all live traffic and usage history SVG charts with smooth cubic curves, soft vertical gradient fills, and halo hover dots (behavior, crosshair, tooltip, and legend toggles unchanged).
+
 ## 1.7.0 — 2026-12-24
 
 ### Changed
