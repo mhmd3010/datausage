@@ -71,7 +71,8 @@
             </div>
         </div>
         <div class="box-body">
-            <table id="datatable" class="table table-bordered table-striped table-hover du-table" width="100%">
+            <div class="table-responsive">
+                <table class="table table-bordered table-striped table-hover du-table">
                     <thead>
                         <tr>
                             <th>Session ID</th>
@@ -132,8 +133,10 @@
                                 <td colspan="12" class="text-center text-muted">No session history found for this user.</td>
                             </tr>
                         {/foreach}
-                </tbody>
-            </table>
+                    </tbody>
+                </table>
+            </div>
+            {include file="pagination.tpl"}
         </div>
     </div>
 
@@ -307,12 +310,6 @@ function duRenderHistoryChart() {
 }
 
 $(document).ready(function() {
-    $('#datatable').DataTable({
-        dom: "<'row'<'col-sm-6'l><'col-sm-6'f>><'table-responsive'tr><'row du-dt-footer'<'col-sm-5'i><'col-sm-7'p>>",
-        pagingType: 'full_numbers',
-        order: [[5, 'desc']]
-    });
-
     duRenderHistoryChart();
     $('#du_hist_range_group button').on('click', function() {
         $('#du_hist_range_group button').removeClass('active btn-primary').addClass('btn-default').attr('aria-pressed', 'false');
@@ -374,7 +371,7 @@ function checkLiveStatus(username, routerId, service, btn) {
                 tBtn.disabled = !res.online;
                 tBtn.title = res.online ? '' : 'User is offline';
             }
-            var $activeRow = $('#datatable tbody tr:has(.label-success)');
+            var $activeRow = $('.du-table tbody tr:has(.label-success)');
             if ($activeRow.length && res.online) {
                 var ipMacHtml = '<span class="du-mono">' + (res.ip || '-') + '</span>';
                 if (res.mac) {

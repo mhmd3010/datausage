@@ -17,7 +17,7 @@ if (defined('DATA_USAGE_PLUGIN_VERSION')) {
     return;
 }
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.6.2');
+define('DATA_USAGE_PLUGIN_VERSION', '1.7.0');
 define('DATA_USAGE_DB_VERSION', '1.0.7');
 define('DATA_USAGE_PLUGIN_DIR', __DIR__);
 
@@ -267,6 +267,39 @@ function data_usage_batch_customers(array $usernames)
         }
     } catch (Exception $e) {}
     return $map;
+}
+
+function data_usage_build_paginator(int $total, int $page, int $perPage, string $baseUrl)
+{
+    $count = max(1, (int) ceil($total / max(1, $perPage)));
+    $page = max(1, min($page, $count));
+    $pages = [];
+    if ($count <= 7) {
+        for ($i = 1; $i <= $count; $i++) {
+            $pages[] = $i;
+        }
+    } else {
+        $pages[] = 1;
+        if ($page > 3) {
+            $pages[] = '...';
+        }
+        for ($i = max(2, $page - 1); $i <= min($count - 1, $page + 1); $i++) {
+            $pages[] = $i;
+        }
+        if ($page < $count - 2) {
+            $pages[] = '...';
+        }
+        $pages[] = $count;
+    }
+    return [
+        'url'   => $baseUrl,
+        'count' => $count,
+        'page'  => $page,
+        'prev'  => $page > 1 ? ($page - 1) : '',
+        'next'  => $page < $count ? ($page + 1) : $count,
+        'pages' => $pages,
+        'found' => $total,
+    ];
 }
 
 function data_usage_json(array $payload, int $statusCode = 200)
@@ -1718,7 +1751,7 @@ function data_usage_admin()
     $ui->assign('_title', 'Data Usage - Dashboard');
 
     $ui->assign('xheader', '');
-    $ui->assign('xfooter', '<script src="https://cdn.datatables.net/1.11.3/js/jquery.dataTables.min.js"></script><script src="https://cdn.datatables.net/1.11.3/js/dataTables.bootstrap.min.js"></script>');
+    $ui->assign('xfooter', '');
 
     $filterRouter = isset($_POST['router']) ? (int)$_POST['router'] : (isset($_GET['router']) ? (int)$_GET['router'] : 0);
     $routers = ORM::for_table('tbl_routers')->where('enabled', '1')->find_many();
@@ -1767,155 +1800,74 @@ function data_usage_admin()
             }
             $offlineCount = max(0, $totalUsersCount - $onlineCount);
 
-            if (isset($_GET['ajax']) && $_GET['ajax'] == '1') {
-                header('Content-Type: application/json; charset=utf-8');
-                $draw = (int) ($_GET['draw'] ?? 1);
-                $start = max(0, (int) ($_GET['start'] ?? 0));
-                $length = (int) ($_GET['length'] ?? 10);
-                if ($length <= 0 || $length > 200) {
-                    $length = 10;
-                }
-                $searchVal = trim((string) ($_GET['search']['value'] ?? ''));
-                $svcFilter = trim((string) ($_GET['columns'][1]['search']['value'] ?? ''));
-                $statusFilter = trim((string) ($_GET['columns'][3]['search']['value'] ?? ''));
-                $orderCol = (int) ($_GET['order'][0]['column'] ?? 0);
-                $orderDir = strtolower((string) ($_GET['order'][0]['dir'] ?? 'asc')) === 'desc' ? 'desc' : 'asc';
+            $filterService = isset($_GET['service']) ? trim((string) $_GET['service']) : '';
+            if (!in_array($filterService, ['', 'PPPoE', 'Hotspot'], true)) {
+                $filterService = '';
+            }
+            $filterStatus = isset($_GET['status']) ? trim((string) $_GET['status']) : 'Online';
+            if (!in_array($filterStatus, ['', 'Online', 'Offline'], true)) {
+                $filterStatus = 'Online';
+            }
+            $searchVal = isset($_GET['q']) ? trim((string) $_GET['q']) : '';
+            $page = max(1, (int) ($_GET['page'] ?? 1));
+            $perPage = 15;
+            $offset = ($page - 1) * $perPage;
+            $sessionsFormatted = [];
+            $filteredTotal = 0;
 
-                $formatRow = function (array $s) {
-                    $uEsc = htmlspecialchars((string) $s['username'], ENT_QUOTES, 'UTF-8');
-                    $uUrl = urlencode((string) $s['username']);
-                    $rId = (int) $s['router_id'];
-                    $fnHtml = !empty($s['fullname']) ? '<br><small class="text-muted">' . htmlspecialchars((string) $s['fullname'], ENT_QUOTES, 'UTF-8') . '</small>' : '';
-                    $colUser = '<a href="' . getUrl('plugin/data_usage_user&username=' . $uUrl . '&router_id=' . $rId) . '"><strong>' . $uEsc . '</strong></a>' . $fnHtml;
-
-                    $svc = (string) ($s['service'] ?: 'PPPoE');
-                    $colSvc = $svc === 'PPPoE'
-                        ? '<span class="label label-primary">PPPoE</span>'
-                        : '<span class="label label-warning">' . htmlspecialchars($svc, ENT_QUOTES, 'UTF-8') . '</span>';
-
-                    $ipEsc = htmlspecialchars((string) ($s['ip_address'] ?? '-'), ENT_QUOTES, 'UTF-8');
-                    $macEsc = htmlspecialchars((string) ($s['mac_address'] ?? '-'), ENT_QUOTES, 'UTF-8');
-                    if ($s['status'] === 'Online') {
-                        $colIpMac = '<span class="du-mono">' . $ipEsc . '</span>';
-                        if (!empty($s['mac_address']) && $s['mac_address'] !== '-') {
-                            $colIpMac .= '<br><small class="text-muted du-mono">' . $macEsc . '</small>';
-                        }
-                    } else {
-                        $colIpMac = (!empty($s['mac_address']) && $s['mac_address'] !== '-')
-                            ? '<small class="text-muted du-mono">' . $macEsc . '</small>'
-                            : '<span class="text-muted">-</span>';
+            if ($filterStatus === 'Online') {
+                $filtered = [];
+                foreach ($liveSessions as $ls) {
+                    if ($filterService !== '' && strcasecmp((string) $ls['service'], $filterService) !== 0) {
+                        continue;
                     }
-
-                    $colStatus = $s['status'] === 'Online'
-                        ? '<span class="label label-success">Online</span>'
-                        : '<span class="label label-default">Offline</span>';
-
-                    $colUptime = $s['status'] === 'Online'
-                        ? '<span class="text-primary du-num"><strong>' . htmlspecialchars((string) $s['uptime_fmt'], ENT_QUOTES, 'UTF-8') . '</strong></span>'
-                        : '<span class="text-muted">-</span>';
-
-                    $colLastSeen = $s['status'] === 'Online'
-                        ? '<span class="label label-success">Now</span>'
-                        : '<small class="text-muted du-num">' . htmlspecialchars((string) ($s['last_seen'] ?? '-'), ENT_QUOTES, 'UTF-8') . '</small>';
-
-                    $colIn = '<span class="text-info du-num">' . htmlspecialchars((string) $s['bytes_in_fmt'], ENT_QUOTES, 'UTF-8') . '</span>';
-                    $colOut = '<span class="text-success du-num">' . htmlspecialchars((string) $s['bytes_out_fmt'], ENT_QUOTES, 'UTF-8') . '</span>';
-                    $colTotal = '<strong class="du-num">' . htmlspecialchars((string) $s['total_bytes_fmt'], ENT_QUOTES, 'UTF-8') . '</strong>';
-
-                    $uJs = htmlspecialchars(json_encode((string) $s['username']), ENT_QUOTES, 'UTF-8');
-                    $svcJs = htmlspecialchars(json_encode($svc), ENT_QUOTES, 'UTF-8');
-                    $sidJs = htmlspecialchars(json_encode((string) ($s['session_id'] ?? '-')), ENT_QUOTES, 'UTF-8');
-
-                    $colAct = '<div class="text-center text-nowrap">'
-                        . '<button type="button" class="btn btn-xs btn-default" onclick="refreshRow(' . $uJs . ', ' . $rId . ', ' . $svcJs . ', this)">Refresh</button> ';
-                    if ($s['status'] === 'Online') {
-                        $colAct .= '<button type="button" class="btn btn-xs btn-default" onclick="disconnectUser(' . $sidJs . ', ' . $rId . ', ' . $uJs . ')">Disconnect</button> ';
-                    }
-                    $colAct .= '<a href="' . getUrl('plugin/data_usage_user&username=' . $uUrl . '&router_id=' . $rId) . '" class="btn btn-xs btn-default">History</a></div>';
-
-                    $rowId = 'session_row_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', (string) $s['username']);
-                    return [
-                        'DT_RowId' => $rowId,
-                        $colUser, $colSvc, $colIpMac, $colStatus, $colUptime, $colLastSeen, $colIn, $colOut, $colTotal, $colAct,
-                    ];
-                };
-
-                if (strcasecmp($statusFilter, 'Online') === 0) {
-                    $filtered = [];
-                    foreach ($liveSessions as $ls) {
-                        if ($svcFilter !== '' && strcasecmp((string) $ls['service'], $svcFilter) !== 0) {
+                    if ($searchVal !== '') {
+                        $hay = strtolower(($ls['username'] ?? '') . ' ' . ($ls['fullname'] ?? '') . ' ' . ($ls['ip_address'] ?? '') . ' ' . ($ls['mac_address'] ?? ''));
+                        if (strpos($hay, strtolower($searchVal)) === false) {
                             continue;
                         }
-                        if ($searchVal !== '') {
-                            $hay = strtolower(($ls['username'] ?? '') . ' ' . ($ls['fullname'] ?? '') . ' ' . ($ls['ip_address'] ?? '') . ' ' . ($ls['mac_address'] ?? ''));
-                            if (strpos($hay, strtolower($searchVal)) === false) {
-                                continue;
-                            }
-                        }
-                        $filtered[] = [
-                            'username'        => $ls['username'],
-                            'fullname'        => $ls['fullname'] ?? '',
-                            'session_id'      => $ls['session_id'] ?? '-',
-                            'service'         => $ls['service'] ?: 'PPPoE',
-                            'router_id'       => $currentRouter->id,
-                            'ip_address'      => $ls['ip_address'] ?? '-',
-                            'mac_address'     => $ls['mac_address'] ?? '-',
-                            'last_seen'       => $ls['uptime_fmt'] ?? '-',
-                            'uptime_fmt'      => $ls['uptime_fmt'] ?? '-',
-                            'uptime_seconds'  => $ls['uptime_seconds'] ?? data_usage_uptime_to_seconds($ls['uptime_fmt'] ?? ''),
-                            'bytes_in'        => (float) ($ls['bytes_in'] ?? 0),
-                            'bytes_out'       => (float) ($ls['bytes_out'] ?? 0),
-                            'total_bytes'     => (float) ($ls['total_bytes'] ?? 0),
-                            'bytes_in_fmt'    => $ls['bytes_in_fmt'] ?? '0 B',
-                            'bytes_out_fmt'   => $ls['bytes_out_fmt'] ?? '0 B',
-                            'total_bytes_fmt' => $ls['total_bytes_fmt'] ?? '0 B',
-                            'status'          => 'Online',
-                        ];
                     }
-                    usort($filtered, function ($a, $b) use ($orderCol, $orderDir) {
-                        $cmp = 0;
-                        switch ($orderCol) {
-                            case 1: $cmp = strcasecmp($a['service'], $b['service']); break;
-                            case 4: $cmp = $a['uptime_seconds'] <=> $b['uptime_seconds']; break;
-                            case 6: $cmp = $a['bytes_in'] <=> $b['bytes_in']; break;
-                            case 7: $cmp = $a['bytes_out'] <=> $b['bytes_out']; break;
-                            case 8: $cmp = $a['total_bytes'] <=> $b['total_bytes']; break;
-                            default: $cmp = strcasecmp($a['username'], $b['username']); break;
-                        }
-                        return $orderDir === 'desc' ? -$cmp : $cmp;
-                    });
-                    $recordsFiltered = count($filtered);
-                    $pageRows = array_slice($filtered, $start, $length);
-                    $custMap = data_usage_batch_customers(array_column($pageRows, 'username'));
-                    $outData = [];
-                    foreach ($pageRows as $pr) {
-                        if (empty($pr['fullname'])) {
-                            $pr['fullname'] = $custMap[strtolower($pr['username'])] ?? '';
-                        }
-                        $outData[] = $formatRow($pr);
-                    }
-                    echo json_encode([
-                        'draw' => $draw,
-                        'recordsTotal' => $totalUsersCount,
-                        'recordsFiltered' => $recordsFiltered,
-                        'data' => $outData,
-                    ]);
-                    exit;
+                    $filtered[] = [
+                        'username'        => $ls['username'],
+                        'fullname'        => $ls['fullname'] ?? '',
+                        'session_id'      => $ls['session_id'] ?? '-',
+                        'service'         => $ls['service'] ?: 'PPPoE',
+                        'router_id'       => $currentRouter->id,
+                        'ip_address'      => $ls['ip_address'] ?? '-',
+                        'mac_address'     => $ls['mac_address'] ?? '-',
+                        'last_seen'       => $ls['uptime_fmt'] ?? '-',
+                        'uptime_fmt'      => $ls['uptime_fmt'] ?? '-',
+                        'bytes_in_fmt'    => $ls['bytes_in_fmt'] ?? '0 B',
+                        'bytes_out_fmt'   => $ls['bytes_out_fmt'] ?? '0 B',
+                        'total_bytes_fmt' => $ls['total_bytes_fmt'] ?? '0 B',
+                        'status'          => 'Online',
+                    ];
                 }
-
-                // All or Offline: query tbl_data_usage_router_users with SQL LIMIT/OFFSET
-                $where = ["router_id = ?", "missing_since IS NULL"];
+                usort($filtered, function ($a, $b) {
+                    return strcasecmp($a['username'], $b['username']);
+                });
+                $filteredTotal = count($filtered);
+                $pageRows = array_slice($filtered, $offset, $perPage);
+                $custMap = data_usage_batch_customers(array_column($pageRows, 'username'));
+                foreach ($pageRows as $pr) {
+                    if (empty($pr['fullname'])) {
+                        $pr['fullname'] = $custMap[strtolower($pr['username'])] ?? '';
+                    }
+                    $sessionsFormatted[] = $pr;
+                }
+            } else {
+                $where = ['router_id = ?', 'missing_since IS NULL'];
                 $params = [$currentRouter->id];
-                if ($svcFilter !== '') {
-                    $where[] = "service = ?";
-                    $params[] = $svcFilter;
+                if ($filterService !== '') {
+                    $where[] = 'service = ?';
+                    $params[] = $filterService;
                 }
                 if ($searchVal !== '') {
-                    $where[] = "(username LIKE ? OR mac_address LIKE ?)";
+                    $where[] = '(username LIKE ? OR mac_address LIKE ?)';
                     $params[] = '%' . $searchVal . '%';
                     $params[] = '%' . $searchVal . '%';
                 }
-                if (strcasecmp($statusFilter, 'Offline') === 0 && !empty($onlineKeys)) {
+                if ($filterStatus === 'Offline' && !empty($onlineKeys)) {
                     $onlineNames = array_keys($onlineKeys);
                     if (count($onlineNames) <= 2000) {
                         $placeholders = implode(',', array_fill(0, count($onlineNames), '?'));
@@ -1929,11 +1881,9 @@ function data_usage_admin()
                 $db = ORM::get_db();
                 $cntStmt = $db->prepare("SELECT COUNT(*) FROM tbl_data_usage_router_users WHERE $whereSql");
                 $cntStmt->execute($params);
-                $recordsFiltered = (int) $cntStmt->fetchColumn();
+                $filteredTotal = (int) $cntStmt->fetchColumn();
 
-                $sortColSql = $orderCol === 1 ? 'service' : 'username';
-                $sortDirSql = $orderDir === 'desc' ? 'DESC' : 'ASC';
-                $dataStmt = $db->prepare("SELECT username, service, mac_address FROM tbl_data_usage_router_users WHERE $whereSql ORDER BY $sortColSql $sortDirSql LIMIT $length OFFSET $start");
+                $dataStmt = $db->prepare("SELECT username, service, mac_address FROM tbl_data_usage_router_users WHERE $whereSql ORDER BY username ASC LIMIT $perPage OFFSET $offset");
                 $dataStmt->execute($params);
                 $ruRows = $dataStmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -1949,7 +1899,6 @@ function data_usage_admin()
                     }
                 }
 
-                $outData = [];
                 foreach ($ruRows as $ru) {
                     $uName = $ru['username'];
                     $svc = $ru['service'] ?: 'PPPoE';
@@ -1957,7 +1906,7 @@ function data_usage_admin()
                     $fullname = $custMap[strtolower($uName)] ?? '';
                     if (isset($liveMap[$key]) || isset($liveMap[strtolower($uName)])) {
                         $live = $liveMap[$key] ?? $liveMap[strtolower($uName)];
-                        $row = [
+                        $sessionsFormatted[] = [
                             'username'        => $uName,
                             'fullname'        => $fullname ?: ($live['fullname'] ?? ''),
                             'session_id'      => $live['session_id'],
@@ -1973,7 +1922,7 @@ function data_usage_admin()
                             'status'          => 'Online',
                         ];
                     } else {
-                        $row = [
+                        $sessionsFormatted[] = [
                             'username'        => $uName,
                             'fullname'        => $fullname,
                             'session_id'      => '-',
@@ -1989,23 +1938,24 @@ function data_usage_admin()
                             'status'          => 'Offline',
                         ];
                     }
-                    $outData[] = $formatRow($row);
                 }
-
-                echo json_encode([
-                    'draw' => $draw,
-                    'recordsTotal' => $totalUsersCount,
-                    'recordsFiltered' => $recordsFiltered,
-                    'data' => $outData,
-                ]);
-                exit;
             }
 
-            $sessionsFormatted = [];
+            $baseUrl = getUrl('plugin/data_usage_admin&router=' . $currentRouter->id
+                . ($filterService !== '' ? '&service=' . rawurlencode($filterService) : '')
+                . '&status=' . rawurlencode($filterStatus)
+                . ($searchVal !== '' ? '&q=' . rawurlencode($searchVal) : '')
+                . '&page=');
+            $paginator = data_usage_build_paginator($filteredTotal, $page, $perPage, $baseUrl);
+
             $ui->assign('routerIsOnline', $routerIsOnline);
             $ui->assign('onlineCount', $onlineCount);
             $ui->assign('offlineCount', $offlineCount);
             $ui->assign('totalUsersCount', $totalUsersCount);
+            $ui->assign('filterService', $filterService);
+            $ui->assign('filterStatus', $filterStatus);
+            $ui->assign('searchVal', $searchVal);
+            $ui->assign('paginator', $paginator);
         } else {
             r2(getUrl('plugin/data_usage_admin'), 'e', 'Router not found.');
         }
@@ -2060,7 +2010,7 @@ function data_usage_history()
     $ui->assign('_title', 'Data Usage - Daily History');
 
     $ui->assign('xheader', '');
-    $ui->assign('xfooter', '<script src="https://cdn.datatables.net/1.11.3/js/jquery.dataTables.min.js"></script><script src="https://cdn.datatables.net/1.11.3/js/dataTables.bootstrap.min.js"></script>');
+    $ui->assign('xfooter', '');
 
     $startDate = isset($_GET['start_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($_GET['start_date'])) ? trim($_GET['start_date']) : date('Y-m-01');
     $endDate = isset($_GET['end_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($_GET['end_date'])) ? trim($_GET['end_date']) : date('Y-m-d');
@@ -2345,7 +2295,7 @@ function data_usage_user()
     $ui->assign('_title', $pageTitle);
 
     $ui->assign('xheader', '');
-    $ui->assign('xfooter', '<script src="https://cdn.datatables.net/1.11.3/js/jquery.dataTables.min.js"></script><script src="https://cdn.datatables.net/1.11.3/js/dataTables.bootstrap.min.js"></script>');
+    $ui->assign('xfooter', '');
 
     $customer = ORM::for_table('tbl_customers')->where('username', $username)->find_one();
 
@@ -2363,7 +2313,18 @@ function data_usage_user()
     $order = isset($allowedSort[$rawOrder]) ? $rawOrder : 'start_time';
     $orderby = in_array(strtolower($rawOrderBy), ['asc', 'desc']) ? strtolower($rawOrderBy) : 'desc';
 
-    // Scoped session logs query
+    // Scoped session logs query with native server-side pagination
+    $sessBase = ORM::for_table('tbl_data_usage_sessions')->where('username', $username);
+    if ($routerId > 0) {
+        $sessBase->where('router_id', $routerId);
+    }
+    $totalSessions = (int) $sessBase->count();
+    $allTimeBytes = (float) ($sessBase->sum('total_bytes') ?: 0);
+
+    $sessPage = max(1, (int) ($_GET['page'] ?? 1));
+    $sessPerPage = 15;
+    $sessOffset = ($sessPage - 1) * $sessPerPage;
+
     $sessQuery = ORM::for_table('tbl_data_usage_sessions')->where('username', $username);
     if ($routerId > 0) {
         $sessQuery->where('router_id', $routerId);
@@ -2374,11 +2335,9 @@ function data_usage_user()
     } else {
         $sessQuery->order_by_desc($dbSortCol);
     }
-
-    $sessions = $sessQuery->limit(100)->find_many();
+    $sessions = $sessQuery->limit($sessPerPage)->offset($sessOffset)->find_many();
 
     $sessionsFormatted = [];
-    $allTimeBytes = 0;
     foreach ($sessions as $s) {
         $item = $s->as_array();
         $item['bytes_in_fmt'] = data_usage_format_bytes($s->bytes_in);
@@ -2387,10 +2346,14 @@ function data_usage_user()
 
         $duration = !empty($s->uptime) ? data_usage_format_uptime(data_usage_uptime_to_seconds($s->uptime)) : data_usage_format_uptime(max(0, strtotime($s->closed_time ?: date('Y-m-d H:i:s')) - strtotime($s->start_time)));
         $item['duration_fmt'] = $duration;
-        $allTimeBytes += (float)$s->total_bytes;
 
         $sessionsFormatted[] = $item;
     }
+
+    $sessBaseUrl = getUrl('plugin/data_usage_user&username=' . rawurlencode($username)
+        . ($routerId > 0 ? '&router_id=' . $routerId : '')
+        . '&page=');
+    $ui->assign('paginator', data_usage_build_paginator($totalSessions, $sessPage, $sessPerPage, $sessBaseUrl));
 
     // Daily summary for this user (last 30 days) - strictly scoped by router_id
     $dailyQuery = ORM::for_table('tbl_data_usage_daily')->where('username', $username);
@@ -2728,7 +2691,7 @@ function data_usage_logs()
     $ui->assign('_title', 'Data Usage - Logs');
 
     $ui->assign('xheader', '');
-    $ui->assign('xfooter', '<script src="https://cdn.datatables.net/1.11.3/js/jquery.dataTables.min.js"></script><script src="https://cdn.datatables.net/1.11.3/js/dataTables.bootstrap.min.js"></script>');
+    $ui->assign('xfooter', '');
 
     $filterRouter = isset($_GET['router_id']) ? (int)$_GET['router_id'] : 0;
     $filterEvent  = isset($_GET['event_type']) ? trim($_GET['event_type']) : '';
@@ -2736,6 +2699,25 @@ function data_usage_logs()
     $search       = isset($_GET['search']) ? trim($_GET['search']) : '';
 
     $routers = ORM::for_table('tbl_routers')->where('enabled', '1')->find_many();
+
+    $logCountQ = ORM::for_table('tbl_data_usage_logs');
+    if ($filterRouter > 0) {
+        $logCountQ->where('router_id', $filterRouter);
+    }
+    if (!empty($filterEvent)) {
+        $logCountQ->where('event_type', $filterEvent);
+    }
+    if (!empty($filterStatus)) {
+        $logCountQ->where('status', $filterStatus);
+    }
+    if (!empty($search)) {
+        $logCountQ->where_raw('(username LIKE ? OR details LIKE ? OR ip_address LIKE ?)', ["%$search%", "%$search%", "%$search%"]);
+    }
+    $totalLogs = (int) $logCountQ->count();
+
+    $logPage = max(1, (int) ($_GET['page'] ?? 1));
+    $logPerPage = 15;
+    $logOffset = ($logPage - 1) * $logPerPage;
 
     $query = ORM::for_table('tbl_data_usage_logs');
     if ($filterRouter > 0) {
@@ -2750,13 +2732,20 @@ function data_usage_logs()
     if (!empty($search)) {
         $query->where_raw('(username LIKE ? OR details LIKE ? OR ip_address LIKE ?)', ["%$search%", "%$search%", "%$search%"]);
     }
-
-    $logs = $query->order_by_desc('id')->limit(1000)->find_many();
+    $logs = $query->order_by_desc('id')->limit($logPerPage)->offset($logOffset)->find_many();
 
     $logsFormatted = [];
     foreach ($logs as $l) {
         $logsFormatted[] = $l->as_array();
     }
+
+    $logBaseUrl = getUrl('plugin/data_usage_logs'
+        . ($filterRouter > 0 ? '&router_id=' . $filterRouter : '')
+        . ($filterEvent !== '' ? '&event_type=' . rawurlencode($filterEvent) : '')
+        . ($filterStatus !== '' ? '&status=' . rawurlencode($filterStatus) : '')
+        . ($search !== '' ? '&search=' . rawurlencode($search) : '')
+        . '&page=');
+    $ui->assign('paginator', data_usage_build_paginator($totalLogs, $logPage, $logPerPage, $logBaseUrl));
 
     $ui->assign('routers', $routers);
     $ui->assign('filterRouter', $filterRouter);
@@ -2764,7 +2753,7 @@ function data_usage_logs()
     $ui->assign('filterStatus', $filterStatus);
     $ui->assign('search', $search);
     $ui->assign('logs', $logsFormatted);
-    $ui->assign('totalLogs', count($logsFormatted));
+    $ui->assign('totalLogs', $totalLogs);
     $ui->assign('cronInfo', data_usage_get_cron_info());
     $ui->assign('cronCommand', '*/5 * * * * php ' . DATA_USAGE_PLUGIN_DIR . '/dataUsage.php --cron >/dev/null 2>&1');
     $ui->assign('csrf_token', data_usage_csrf_token());

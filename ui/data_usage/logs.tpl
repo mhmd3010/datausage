@@ -69,7 +69,8 @@
             </div>
         </div>
         <div class="box-body">
-            <table id="datatable" class="table table-bordered table-striped table-hover du-table" width="100%">
+            <div class="table-responsive">
+                <table class="table table-bordered table-striped table-hover du-table">
                     <thead>
                         <tr>
                             <th>Timestamp</th>
@@ -119,8 +120,10 @@
                                 <td colspan="6" class="text-center text-muted">No log records found.</td>
                             </tr>
                         {/foreach}
-                </tbody>
-            </table>
+                    </tbody>
+                </table>
+            </div>
+            {include file="pagination.tpl"}
         </div>
     </div>
 
@@ -165,15 +168,6 @@
 {include file="sections/footer.tpl"}
 
 <script>{literal}
-$(document).ready(function() {
-    $('#datatable').DataTable({
-        dom: "<'row'<'col-sm-6'l><'col-sm-6'f>><'table-responsive'tr><'row du-dt-footer'<'col-sm-5'i><'col-sm-7'p>>",
-        pagingType: 'full_numbers',
-        order: [[0, 'desc']],
-        pageLength: 25
-    });
-});
-
 function toggleDeleteDays() {
     var isOlder = document.getElementById('delete_older').checked;
     document.getElementById('keep_days_input').disabled = !isOlder;

@@ -102,7 +102,6 @@ var duHistoryAjaxUrl = '{$_url}plugin/data_usage_history&ajax=1&start_date={$sta
 {literal}
 $(document).ready(function() {
     $('#datatable').DataTable({
-        dom: "<'row'<'col-sm-6'l><'col-sm-6'f>><'table-responsive'tr><'row du-dt-footer'<'col-sm-5'i><'col-sm-7'p>>",
         processing: true,
         serverSide: true,
         ajax: { url: duHistoryAjaxUrl, type: 'GET' },

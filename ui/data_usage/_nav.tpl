@@ -78,18 +78,6 @@
     padding: 6px 10px;
     vertical-align: middle;
 }
-.du-wrap .dataTables_wrapper > .du-dt-footer {
-    order: 4;
-}
-.du-wrap .dataTables_wrapper .dataTables_info {
-    padding-top: 8px;
-}
-.du-wrap .dataTables_wrapper .dataTables_paginate {
-    text-align: end;
-}
-.du-wrap .dataTables_wrapper .dataTables_paginate ul.pagination {
-    margin: 4px 0 0;
-}
 .du-wrap .du-filter-bar {
     display: flex;
     flex-wrap: wrap;

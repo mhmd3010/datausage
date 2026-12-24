@@ -65,42 +65,105 @@
                 </div>
             </div>
             <div class="box-body">
-                <div class="du-filter-bar" style="margin-bottom:14px;">
-                    <div class="du-filter-group">
-                        <span class="text-muted"><strong>Service:</strong></span>
-                        <div class="btn-group btn-group-xs" id="serviceFilterGroup">
-                            <button type="button" class="btn btn-primary active" data-service="">All (<span class="du-num">{$totalUsersCount}</span>)</button>
-                            <button type="button" class="btn btn-default" data-service="PPPoE">PPPoE</button>
-                            <button type="button" class="btn btn-default" data-service="Hotspot">Hotspot</button>
-                        </div>
+                <form method="GET" action="{$_url}plugin/data_usage_admin" class="du-filter-bar" style="margin-bottom:14px;">
+                    <input type="hidden" name="_route" value="plugin/data_usage_admin">
+                    <input type="hidden" name="router" value="{$currentRouter->id}">
+                    <div class="form-group du-filter-q">
+                        <label for="du_dash_q">Search</label>
+                        <input type="text" id="du_dash_q" name="q" class="form-control" placeholder="Username, IP, MAC" value="{$searchVal|escape}">
                     </div>
-                    <div class="du-filter-group">
-                        <span class="text-muted"><strong>Status:</strong></span>
-                        <div class="btn-group btn-group-xs" id="statusFilterGroup">
-                            <button type="button" class="btn btn-default" data-status="">All (<span class="du-num">{$totalUsersCount}</span>)</button>
-                            <button type="button" class="btn btn-primary active" data-status="Online">Online (<span class="du-num">{$onlineCount}</span>)</button>
-                            <button type="button" class="btn btn-default" data-status="Offline">Offline (<span class="du-num">{$offlineCount}</span>)</button>
-                        </div>
+                    <div class="form-group du-filter-select">
+                        <label for="du_dash_service">Service</label>
+                        <select id="du_dash_service" name="service" class="form-control">
+                            <option value="" {if $filterService == ''}selected{/if}>All</option>
+                            <option value="PPPoE" {if $filterService == 'PPPoE'}selected{/if}>PPPoE</option>
+                            <option value="Hotspot" {if $filterService == 'Hotspot'}selected{/if}>Hotspot</option>
+                        </select>
                     </div>
-                </div>
+                    <div class="form-group du-filter-select">
+                        <label for="du_dash_status">Status</label>
+                        <select id="du_dash_status" name="status" class="form-control">
+                            <option value="Online" {if $filterStatus == 'Online'}selected{/if}>Online ({$onlineCount})</option>
+                            <option value="Offline" {if $filterStatus == 'Offline'}selected{/if}>Offline ({$offlineCount})</option>
+                            <option value="" {if $filterStatus == ''}selected{/if}>All ({$totalUsersCount})</option>
+                        </select>
+                    </div>
+                    <div class="form-group du-filter-action">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fa fa-search" aria-hidden="true"></i> Search
+                        </button>
+                    </div>
+                </form>
 
-                <table id="datatable" class="table table-bordered table-striped table-hover du-table" width="100%">
-                    <thead>
-                        <tr>
-                            <th>Username</th>
-                            <th>Service</th>
-                            <th>IP / MAC</th>
-                            <th>Status</th>
-                            <th>Uptime</th>
-                            <th>Last Seen</th>
-                            <th>Upload</th>
-                            <th>Download</th>
-                            <th>Total</th>
-                            <th class="text-center">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped table-hover du-table">
+                        <thead>
+                            <tr>
+                                <th>Username</th>
+                                <th>Service</th>
+                                <th>IP / MAC</th>
+                                <th>Status</th>
+                                <th>Uptime</th>
+                                <th>Last Seen</th>
+                                <th>Upload</th>
+                                <th>Download</th>
+                                <th>Total</th>
+                                <th class="text-center">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {foreach $sessions as $s}
+                                <tr>
+                                    <td>
+                                        <a href="{$_url}plugin/data_usage_user&username={$s.username|urlencode}&router_id={$s.router_id}"><strong>{$s.username|escape}</strong></a>
+                                        {if !empty($s.fullname)}<br><small class="text-muted">{$s.fullname|escape}</small>{/if}
+                                    </td>
+                                    <td>
+                                        {if $s.service == 'PPPoE'}
+                                            <span class="label label-primary">PPPoE</span>
+                                        {else}
+                                            <span class="label label-warning">{$s.service|escape}</span>
+                                        {/if}
+                                    </td>
+                                    <td>
+                                        {if $s.status == 'Online'}
+                                            <span class="du-mono">{$s.ip_address|escape}</span>
+                                            {if !empty($s.mac_address) && $s.mac_address != '-'}<br><small class="text-muted du-mono">{$s.mac_address|escape}</small>{/if}
+                                        {elseif !empty($s.mac_address) && $s.mac_address != '-'}
+                                            <small class="text-muted du-mono">{$s.mac_address|escape}</small>
+                                        {else}
+                                            <span class="text-muted">-</span>
+                                        {/if}
+                                    </td>
+                                    <td>
+                                        {if $s.status == 'Online'}
+                                            <span class="label label-success">Online</span>
+                                        {else}
+                                            <span class="label label-default">Offline</span>
+                                        {/if}
+                                    </td>
+                                    <td class="du-num">{if $s.status == 'Online'}{$s.uptime_fmt|escape}{else}<span class="text-muted">-</span>{/if}</td>
+                                    <td class="du-num">{if $s.status == 'Online'}<span class="label label-success">Now</span>{else}<small class="text-muted">{$s.last_seen|escape}</small>{/if}</td>
+                                    <td class="du-num">{$s.bytes_in_fmt|escape}</td>
+                                    <td class="du-num">{$s.bytes_out_fmt|escape}</td>
+                                    <td class="du-num"><strong>{$s.total_bytes_fmt|escape}</strong></td>
+                                    <td class="text-center text-nowrap">
+                                        <button type="button" class="btn btn-xs btn-default" onclick="refreshRow('{$s.username|escape:'javascript'}', {$s.router_id}, '{$s.service|escape:'javascript'}', this)">Refresh</button>
+                                        {if $s.status == 'Online'}
+                                            <button type="button" class="btn btn-xs btn-danger" onclick="disconnectUser('{$s.session_id|escape:'javascript'}', {$s.router_id}, '{$s.username|escape:'javascript'}')">Disconnect</button>
+                                        {/if}
+                                        <a href="{$_url}plugin/data_usage_user&username={$s.username|urlencode}&router_id={$s.router_id}" class="btn btn-xs btn-primary">Details</a>
+                                    </td>
+                                </tr>
+                            {foreachelse}
+                                <tr>
+                                    <td colspan="10" class="text-center text-muted">No users found.</td>
+                                </tr>
+                            {/foreach}
+                        </tbody>
+                    </table>
+                </div>
+                {include file="pagination.tpl"}
             </div>
         </div>
     {/if}
@@ -256,31 +319,6 @@ $(document).ready(function() {
                     $label.html('<span class="label label-danger">Error</span>');
                 }
             });
-        });
-    }
-
-    if ($('#datatable').length) {
-        var dt = $('#datatable').DataTable({
-            dom: "<'row'<'col-sm-6'l><'col-sm-6'f>><'table-responsive'tr><'row du-dt-footer'<'col-sm-5'i><'col-sm-7'p>>",
-            processing: true,
-            serverSide: true,
-            ajax: { url: duUrls.adminAjax, type: 'GET' },
-            searchCols: [null, null, null, { search: 'Online' }],
-            columnDefs: [{ orderable: false, targets: [2, 5, 9] }],
-            pagingType: 'full_numbers',
-            order: [[0, 'asc']]
-        });
-
-        $('#serviceFilterGroup button').on('click', function() {
-            $('#serviceFilterGroup button').removeClass('active btn-primary').addClass('btn-default');
-            $(this).addClass('active btn-primary').removeClass('btn-default');
-            dt.column(1).search($(this).data('service') || '').draw();
-        });
-
-        $('#statusFilterGroup button').on('click', function() {
-            $('#statusFilterGroup button').removeClass('active btn-primary').addClass('btn-default');
-            $(this).addClass('active btn-primary').removeClass('btn-default');
-            dt.column(3).search($(this).data('status') || '').draw();
         });
     }
 });

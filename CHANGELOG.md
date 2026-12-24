@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0 — 2026-12-24
+
+### Changed
+- Removed DataTables from Dashboard, User Details, and Logs and switched to plain Bootstrap 3 tables with server-side pagination (`15` per page) using PHPNuxBill's native `pagination.tpl`.
+- Added a clean `Search / Service / Status` GET filter bar on the Dashboard router view.
+- Colored Dashboard row action buttons semantically (`Refresh` default, `Disconnect` danger, `Details` primary).
+- Fixed `All-Time Usage` on User Details to sum all sessions across pages instead of only the first page.
+
 ## 1.6.2 — 2026-12-24
 
 ### Fixed
