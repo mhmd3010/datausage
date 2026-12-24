@@ -261,7 +261,7 @@ $(document).ready(function() {
 
     if ($('#datatable').length) {
         var dt = $('#datatable').DataTable({
-            dom: "<'row'<'col-sm-6'l><'col-sm-6'f>><'table-responsive'tr><'row'<'col-sm-5'i><'col-sm-7'p>>",
+            dom: "<'row'<'col-sm-6'l><'col-sm-6'f>><'table-responsive'tr><'row du-dt-footer'<'col-sm-5'i><'col-sm-7'p>>",
             processing: true,
             serverSide: true,
             ajax: { url: duUrls.adminAjax, type: 'GET' },

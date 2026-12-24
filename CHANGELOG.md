@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.2 — 2026-12-24
+
+### Fixed
+- Fixed DataTables info & pagination appearing above the table on flex-based themes (such as Horizon) by adding `.du-dt-footer` with `order: 4` on Dashboard, User Details, Logs, and History.
+
 ## 1.6.1 — 2026-12-24
 
 ### Changed

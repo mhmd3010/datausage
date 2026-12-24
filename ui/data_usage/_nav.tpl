@@ -78,6 +78,9 @@
     padding: 6px 10px;
     vertical-align: middle;
 }
+.du-wrap .dataTables_wrapper > .du-dt-footer {
+    order: 4;
+}
 .du-wrap .dataTables_wrapper .dataTables_info {
     padding-top: 8px;
 }
