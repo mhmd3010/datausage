@@ -17,7 +17,7 @@ if (defined('DATA_USAGE_PLUGIN_VERSION')) {
     return;
 }
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.6.0');
+define('DATA_USAGE_PLUGIN_VERSION', '1.6.1');
 define('DATA_USAGE_DB_VERSION', '1.0.7');
 define('DATA_USAGE_PLUGIN_DIR', __DIR__);
 
@@ -1244,9 +1244,14 @@ function data_usage_get_dev_script()
         . '        if (!footer || document.getElementById("du_footer_brand")) return;' . "\n"
         . '        var span = document.createElement("span");' . "\n"
         . '        span.id = "du_footer_brand";' . "\n"
-        . '        span.className = "pull-right hidden-xs text-muted";' . "\n"
-        . '        span.innerHTML = \'<b>Data Usage</b> | <a href="https://t.me/mhmd_3010" target="_blank" rel="noopener noreferrer">Mahmud</a> | v' . $duVer . '\';' . "\n"
-        . '        footer.insertBefore(span, footer.firstChild);' . "\n"
+        . '        span.innerHTML = \'<b>Data Usage</b> | <a href="https://t.me/mhmd_3010" target="_blank" rel="noopener noreferrer">Mahmud</a> | V ' . $duVer . '\';' . "\n"
+        . '        if (footer.classList.contains("main-footer")) {' . "\n"
+        . '            if (window.getComputedStyle(footer).position === "static") footer.style.position = "relative";' . "\n"
+        . '            span.style.cssText = "position:absolute; right:20px; top:50%; transform:translateY(-50%); z-index:2;";' . "\n"
+        . '        } else {' . "\n"
+        . '            span.style.cssText = "margin-left:auto;";' . "\n"
+        . '        }' . "\n"
+        . '        footer.appendChild(span);' . "\n"
         . '    }' . "\n"
         . '    function initDevInfoTrigger() {' . "\n"
         . '        if (typeof Swal === "undefined") return;' . "\n"
@@ -1712,7 +1717,7 @@ function data_usage_admin()
     $ui->assign('_admin', $admin);
     $ui->assign('_title', 'Data Usage - Dashboard');
 
-    $ui->assign('xheader', '<link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/1.11.3/css/dataTables.bootstrap.min.css">');
+    $ui->assign('xheader', '');
     $ui->assign('xfooter', '<script src="https://cdn.datatables.net/1.11.3/js/jquery.dataTables.min.js"></script><script src="https://cdn.datatables.net/1.11.3/js/dataTables.bootstrap.min.js"></script>');
 
     $filterRouter = isset($_POST['router']) ? (int)$_POST['router'] : (isset($_GET['router']) ? (int)$_GET['router'] : 0);
@@ -1822,11 +1827,11 @@ function data_usage_admin()
                     $sidJs = htmlspecialchars(json_encode((string) ($s['session_id'] ?? '-')), ENT_QUOTES, 'UTF-8');
 
                     $colAct = '<div class="text-center text-nowrap">'
-                        . '<button type="button" class="btn btn-xs btn-primary" onclick="refreshRow(' . $uJs . ', ' . $rId . ', ' . $svcJs . ', this)">Refresh</button> ';
+                        . '<button type="button" class="btn btn-xs btn-default" onclick="refreshRow(' . $uJs . ', ' . $rId . ', ' . $svcJs . ', this)">Refresh</button> ';
                     if ($s['status'] === 'Online') {
-                        $colAct .= '<button type="button" class="btn btn-xs btn-danger" onclick="disconnectUser(' . $sidJs . ', ' . $rId . ', ' . $uJs . ')">Disconnect</button> ';
+                        $colAct .= '<button type="button" class="btn btn-xs btn-default" onclick="disconnectUser(' . $sidJs . ', ' . $rId . ', ' . $uJs . ')">Disconnect</button> ';
                     }
-                    $colAct .= '<a href="' . getUrl('plugin/data_usage_user&username=' . $uUrl . '&router_id=' . $rId) . '" class="btn btn-xs btn-info">History</a></div>';
+                    $colAct .= '<a href="' . getUrl('plugin/data_usage_user&username=' . $uUrl . '&router_id=' . $rId) . '" class="btn btn-xs btn-default">History</a></div>';
 
                     $rowId = 'session_row_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', (string) $s['username']);
                     return [
@@ -2054,7 +2059,7 @@ function data_usage_history()
     $ui->assign('_admin', $admin);
     $ui->assign('_title', 'Data Usage - Daily History');
 
-    $ui->assign('xheader', '<link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/1.11.3/css/dataTables.bootstrap.min.css">');
+    $ui->assign('xheader', '');
     $ui->assign('xfooter', '<script src="https://cdn.datatables.net/1.11.3/js/jquery.dataTables.min.js"></script><script src="https://cdn.datatables.net/1.11.3/js/dataTables.bootstrap.min.js"></script>');
 
     $startDate = isset($_GET['start_date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($_GET['start_date'])) ? trim($_GET['start_date']) : date('Y-m-01');
@@ -2339,7 +2344,7 @@ function data_usage_user()
     $ui->assign('_admin', $admin);
     $ui->assign('_title', $pageTitle);
 
-    $ui->assign('xheader', '<link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/1.11.3/css/dataTables.bootstrap.min.css">');
+    $ui->assign('xheader', '');
     $ui->assign('xfooter', '<script src="https://cdn.datatables.net/1.11.3/js/jquery.dataTables.min.js"></script><script src="https://cdn.datatables.net/1.11.3/js/dataTables.bootstrap.min.js"></script>');
 
     $customer = ORM::for_table('tbl_customers')->where('username', $username)->find_one();
@@ -2722,7 +2727,7 @@ function data_usage_logs()
     $ui->assign('_admin', $admin);
     $ui->assign('_title', 'Data Usage - Logs');
 
-    $ui->assign('xheader', '<link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/1.11.3/css/dataTables.bootstrap.min.css">');
+    $ui->assign('xheader', '');
     $ui->assign('xfooter', '<script src="https://cdn.datatables.net/1.11.3/js/jquery.dataTables.min.js"></script><script src="https://cdn.datatables.net/1.11.3/js/dataTables.bootstrap.min.js"></script>');
 
     $filterRouter = isset($_GET['router_id']) ? (int)$_GET['router_id'] : 0;

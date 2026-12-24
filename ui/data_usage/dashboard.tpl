@@ -65,7 +65,7 @@
                 </div>
             </div>
             <div class="box-body">
-                <div class="well well-sm du-filter-bar">
+                <div class="du-filter-bar" style="margin-bottom:14px;">
                     <div class="du-filter-group">
                         <span class="text-muted"><strong>Service:</strong></span>
                         <div class="btn-group btn-group-xs" id="serviceFilterGroup">

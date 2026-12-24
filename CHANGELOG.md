@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.1 — 2026-12-24
+
+### Changed
+- Aligned footer brand placement to the right edge of the footer across themes.
+- Updated table headers to compact uppercase (`0.78em`, `6px 10px` padding) and removed the external DataTables Bootstrap CDN stylesheet so custom themes render tables cleanly.
+- Removed the nested `.well` border around the Dashboard Service/Status filter bar.
+- Toned down Dashboard row action buttons (`Refresh`, `Disconnect`, `History`) to neutral `btn-default`.
+
 ## 1.6.0 — 2026-12-23
 
 ### Added

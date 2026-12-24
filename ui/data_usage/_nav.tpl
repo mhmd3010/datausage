@@ -66,9 +66,26 @@
     pointer-events: none;
     opacity: 0.7;
 }
-.du-wrap .du-table th {
+.du-wrap .du-table > thead > tr > th {
+    padding: 6px 10px;
+    font-size: 0.78em;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
     white-space: nowrap;
-    text-transform: none;
+    border-bottom-width: 1px;
+}
+.du-wrap .du-table > tbody > tr > td {
+    padding: 6px 10px;
+    vertical-align: middle;
+}
+.du-wrap .dataTables_wrapper .dataTables_info {
+    padding-top: 8px;
+}
+.du-wrap .dataTables_wrapper .dataTables_paginate {
+    text-align: end;
+}
+.du-wrap .dataTables_wrapper .dataTables_paginate ul.pagination {
+    margin: 4px 0 0;
 }
 .du-wrap .du-filter-bar {
     display: flex;
@@ -113,6 +130,13 @@
     .du-wrap .du-tm-footer > .btn {
         flex: 1 1 0;
         margin: 0;
+    }
+    #du_footer_brand {
+        position: static !important;
+        transform: none !important;
+        display: block;
+        margin-top: 4px;
+        text-align: center;
     }
     .du-wrap .box-header::before,
     .du-wrap .box-header::after {
