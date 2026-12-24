@@ -27,13 +27,7 @@ Real-time session tracking and bandwidth monitoring for **MikroTik PPPoE and Hot
 
 ## Install
 
-Paste `https://github.com/mhmd3010/datausage` into **Plugin Manager** — or upload the repo ZIP.
-
-Files live inside `plugin/` (`plugin/dataUsage.php` + `plugin/ui/data_usage/*.tpl`) so PHPNuxBill Legacy's Plugin Manager copies them straight into `system/plugin/`. For manual install:
-
-```bash
-cp -r plugin/* /path/to/phpnuxbill/system/plugin/
-```
+Install directly from **Plugin Manager** in PHPNuxBill — or paste `https://github.com/mhmd3010/datausage` into the GitHub URL box.
 
 ## Setup
 
