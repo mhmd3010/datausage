@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.2 — 2026-12-24
+
+### Fixed
+- Fixed incoming MikroTik webhooks (`data_usage_webhook`, `data_usage_collector`, `data_usage_api`, `dataUsage_webhook`) redirecting to `/login` (`HTTP 302`) on installs that enforce route auth by registering them with `register_route(..., 'public')` instead of customer `register_menu()`.
+
 ## 1.7.1 — 2026-12-24
 
 ### Changed

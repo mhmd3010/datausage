@@ -17,7 +17,7 @@ if (defined('DATA_USAGE_PLUGIN_VERSION')) {
     return;
 }
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.7.1');
+define('DATA_USAGE_PLUGIN_VERSION', '1.7.2');
 define('DATA_USAGE_DB_VERSION', '1.0.7');
 define('DATA_USAGE_PLUGIN_DIR', __DIR__);
 
@@ -45,9 +45,11 @@ if (function_exists('register_menu')) {
     foreach ($data_usage_admin_routes as $fn) {
         register_menu("", true, $fn, "", "", '', '', ['SuperAdmin', 'Admin']);
     }
+}
 
+if (function_exists('register_route')) {
     foreach (['data_usage_webhook', 'data_usage_collector', 'data_usage_api', 'dataUsage_webhook'] as $fn) {
-        register_menu("", false, $fn, "", "");
+        register_route($fn, 'public');
     }
 }
 
