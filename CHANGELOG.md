@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.7 — 2026-12-27
+
+### Changed
+- Extracted the duplicated pure-SVG chart renderer across `user_details.tpl`, `customer_usage.tpl`, and `hook_customer_view.tpl` into a single shared `ui/data_usage/_chart.tpl` helper (`duRenderAreaChart`), cutting ~300 lines of repeated JS and escaping chart labels inside SVG/tooltips.
+
 ## 1.7.6 — 2026-12-27
 
 ### Changed

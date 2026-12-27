@@ -192,6 +192,7 @@
 
 {include file="sections/footer.tpl"}
 
+{include file="data_usage/_chart.tpl"}
 <script>
 var duUserUrls = {
     liveStatus: '{$_url}plugin/data_usage_live_status',
@@ -201,14 +202,6 @@ var tmPollMs = parseInt('{$trafficPollMs|default:1000}', 10) || 1000;
 var duUsageCharts = {$usageChartsJson};
 var duHistState = { range: '30d', showDl: true, showUl: true };
 {literal}
-function duFmtBytes(b) {
-    b = Number(b) || 0;
-    if (b <= 0) return '0 B';
-    var u = ['B', 'KB', 'MB', 'GB', 'TB'], i = 0;
-    while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
-    return (i === 0 ? Math.round(b) : b.toFixed(2)) + ' ' + u[i];
-}
-
 function duToggleHistSeries(key) {
     if (key === 'dl') {
         if (duHistState.showDl && !duHistState.showUl) return;
@@ -229,9 +222,7 @@ function duRenderHistoryChart() {
     var data = duUsageCharts && duUsageCharts[duHistState.range];
     if (!container || !data) return;
 
-    var labels = data.labels || [], dlArr = data.dl || [], ulArr = data.ul || [];
-    var n = dlArr.length;
-    var showDl = duHistState.showDl, showUl = duHistState.showUl;
+    var labels = data.labels || [], dlArr = data.dl || [], ulArr = data.ul || [], n = dlArr.length;
     var dlSum = 0, dlMax = 0, ulSum = 0, ulMax = 0;
     for (var i = 0; i < n; i++) {
         dlSum += dlArr[i]; if (dlArr[i] > dlMax) dlMax = dlArr[i];
@@ -242,87 +233,20 @@ function duRenderHistoryChart() {
     if (dlStats) dlStats.textContent = 'Total: ' + duFmtBytes(dlSum) + ' | Avg: ' + duFmtBytes(n ? dlSum / n : 0) + ' | Max: ' + duFmtBytes(dlMax);
     if (ulStats) ulStats.textContent = 'Total: ' + duFmtBytes(ulSum) + ' | Avg: ' + duFmtBytes(n ? ulSum / n : 0) + ' | Max: ' + duFmtBytes(ulMax);
 
-    var W = Math.max(240, container.clientWidth || 560);
-    var H = 190, padL = 68, padR = 10, padT = 10, padB = 22;
-    var plotW = W - padL - padR, plotH = H - padT - padB;
-    var maxVal = Math.max(showDl ? dlMax : 0, showUl ? ulMax : 0);
-    var top = duNiceMax(maxVal || 1024);
-    var X = function(idx) { return n <= 1 ? padL + plotW / 2 : padL + (idx / (n - 1)) * plotW; };
-    var Y = function(v) { return padT + plotH - (Math.min(top, Math.max(0, v)) / top) * plotH; };
-
-    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" style="display:block;overflow:visible;">'
-        + '<defs>'
-        + '<linearGradient id="du_hgrad_dl" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2563eb" stop-opacity="0.24"/><stop offset="100%" stop-color="#2563eb" stop-opacity="0.02"/></linearGradient>'
-        + '<linearGradient id="du_hgrad_ul" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#16a34a" stop-opacity="0.24"/><stop offset="100%" stop-color="#16a34a" stop-opacity="0.02"/></linearGradient>'
-        + '</defs>';
-    [0, 0.5, 1].forEach(function(f) {
-        var y = Y(top * f).toFixed(1);
-        svg += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y + '" y2="' + y + '" stroke="rgba(128,128,128,0.18)" stroke-width="1"></line>';
-        svg += '<text x="' + (padL - 8) + '" y="' + (parseFloat(y) + 4) + '" text-anchor="end" fill="currentColor" opacity="0.65" font-size="11">' + duFmtBytes(top * f) + '</text>';
+    duRenderAreaChart(container, {
+        labels: labels,
+        dl: dlArr,
+        ul: ulArr,
+        showDl: duHistState.showDl,
+        showUl: duHistState.showUl,
+        fmt: duFmtBytes,
+        minTop: 1024,
+        gradPrefix: 'du_hgrad',
+        height: 190,
+        padL: 68,
+        startLabel: data.start || '',
+        endLabel: data.end || ''
     });
-    svg += '<text x="' + padL + '" y="' + (H - 4) + '" text-anchor="start" fill="currentColor" opacity="0.65" font-size="11">' + (data.start || '') + '</text>';
-    svg += '<text x="' + (W - padR) + '" y="' + (H - 4) + '" text-anchor="end" fill="currentColor" opacity="0.65" font-size="11">' + (data.end || '') + '</text>';
-
-    var smoothPath = function(arr) {
-        if (arr.length === 0) return '';
-        var d = 'M' + X(0).toFixed(1) + ' ' + Y(arr[0]).toFixed(1);
-        for (var j = 1; j < arr.length; j++) {
-            var x0 = X(j - 1), y0 = Y(arr[j - 1]), x1 = X(j), y1 = Y(arr[j]);
-            var mx = ((x0 + x1) / 2).toFixed(1);
-            d += ' C' + mx + ' ' + y0.toFixed(1) + ' ' + mx + ' ' + y1.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + y1.toFixed(1);
-        }
-        return d;
-    };
-    var drawLine = function(arr, color, gradId) {
-        if (arr.length === 0) return '';
-        if (arr.length === 1) return '<circle cx="' + X(0).toFixed(1) + '" cy="' + Y(arr[0]).toFixed(1) + '" r="3.5" fill="' + color + '"></circle>';
-        var lineD = smoothPath(arr);
-        var baseY = Y(0).toFixed(1);
-        var areaD = lineD + ' L' + X(arr.length - 1).toFixed(1) + ' ' + baseY + ' L' + X(0).toFixed(1) + ' ' + baseY + ' Z';
-        return '<path d="' + areaD + '" fill="url(#' + gradId + ')"></path>'
-            + '<path d="' + lineD + '" fill="none" stroke="' + color + '" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"></path>';
-    };
-    if (showDl) svg += drawLine(dlArr, '#2563eb', 'du_hgrad_dl');
-    if (showUl) svg += drawLine(ulArr, '#16a34a', 'du_hgrad_ul');
-    svg += '<line class="du-cross" x1="0" x2="0" y1="' + padT + '" y2="' + (H - padB) + '" stroke="rgba(128,128,128,0.4)" stroke-width="1" style="display:none;"></line>';
-    svg += '<circle class="du-halo-dl" cx="0" cy="0" r="9" fill="#2563eb" opacity="0.2" style="display:none;"></circle>';
-    svg += '<circle class="du-dot-dl" cx="0" cy="0" r="4.5" fill="#2563eb" stroke="#fff" stroke-width="2" style="display:none;"></circle>';
-    svg += '<circle class="du-halo-ul" cx="0" cy="0" r="9" fill="#16a34a" opacity="0.2" style="display:none;"></circle>';
-    svg += '<circle class="du-dot-ul" cx="0" cy="0" r="4.5" fill="#16a34a" stroke="#fff" stroke-width="2" style="display:none;"></circle>';
-    svg += '</svg>';
-    svg += '<div class="popover du-tip" style="display:none;position:absolute;top:6px;pointer-events:none;z-index:10;padding:6px 10px;min-width:130px;font-size:12px;"></div>';
-    container.innerHTML = svg;
-
-    var cross = container.querySelector('.du-cross');
-    var haloDl = container.querySelector('.du-halo-dl'), dotDl = container.querySelector('.du-dot-dl');
-    var haloUl = container.querySelector('.du-halo-ul'), dotUl = container.querySelector('.du-dot-ul');
-    var tip = container.querySelector('.du-tip');
-    var move = function(e) {
-        if (n === 0) return;
-        var rect = container.getBoundingClientRect();
-        var clientX = e.clientX !== undefined ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
-        var relX = Math.max(padL, Math.min(W - padR, (clientX - rect.left) * (W / rect.width)));
-        var frac = plotW > 0 ? (relX - padL) / plotW : 0;
-        var idx = n <= 1 ? 0 : Math.round(frac * (n - 1));
-        var cx = X(idx);
-        cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.style.display = '';
-        if (showDl) { var dy = Y(dlArr[idx]); haloDl.setAttribute('cx', cx); haloDl.setAttribute('cy', dy); haloDl.style.display = ''; dotDl.setAttribute('cx', cx); dotDl.setAttribute('cy', dy); dotDl.style.display = ''; } else { haloDl.style.display = 'none'; dotDl.style.display = 'none'; }
-        if (showUl) { var uy = Y(ulArr[idx]); haloUl.setAttribute('cx', cx); haloUl.setAttribute('cy', uy); haloUl.style.display = ''; dotUl.setAttribute('cx', cx); dotUl.setAttribute('cy', uy); dotUl.style.display = ''; } else { haloUl.style.display = 'none'; dotUl.style.display = 'none'; }
-        var tipHtml = '<div class="text-muted du-num" style="margin-bottom:3px;">' + (labels[idx] || '') + '</div>';
-        if (showDl) tipHtml += '<div class="du-num"><span style="display:inline-block;width:9px;height:2px;background:#2563eb;vertical-align:middle;margin-right:5px;"></span>Down <strong>' + duFmtBytes(dlArr[idx]) + '</strong></div>';
-        if (showUl) tipHtml += '<div class="du-num"><span style="display:inline-block;width:9px;height:2px;background:#16a34a;vertical-align:middle;margin-right:5px;"></span>Up <strong>' + duFmtBytes(ulArr[idx]) + '</strong></div>';
-        tip.innerHTML = tipHtml;
-        tip.style.display = 'block';
-        var pxX = (cx / W) * rect.width;
-        var tw = tip.offsetWidth || 140;
-        tip.style.left = ((pxX + 12 + tw > rect.width) ? Math.max(4, pxX - 12 - tw) : (pxX + 12)) + 'px';
-    };
-    var leave = function() {
-        cross.style.display = 'none'; haloDl.style.display = 'none'; dotDl.style.display = 'none'; haloUl.style.display = 'none'; dotUl.style.display = 'none'; tip.style.display = 'none';
-    };
-    container.onpointermove = move;
-    container.onpointerleave = leave;
-    container.onpointercancel = leave;
 }
 
 $(document).ready(function() {
@@ -638,143 +562,26 @@ function updateStatsSummary() {
     $('#tm_upload_stats').text('Min: ' + formatBpsJs(uMin === Infinity ? 0 : uMin) + ' | Avg: ' + formatBpsJs(uSum / n) + ' | Max: ' + formatBpsJs(uMax));
 }
 
-function duNiceMax(v) {
-    if (!v || v <= 0) return 1000;
-    var p = Math.pow(10, Math.floor(Math.log10(v)));
-    var n = v / p;
-    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
-}
-
-function duWindowLabel(maxPts, pollMs) {
-    var secs = Math.round((maxPts * (pollMs || 1000)) / 1000);
-    if (secs >= 60) return Math.round(secs / 60) + ' min ago';
-    return secs + 's ago';
-}
-
-function duRenderSvgChart(container, labels, dlArr, ulArr, heightPx, maxPts, pollMs, showDl, showUl) {
-    if (!container) return;
-    if (showDl === undefined) showDl = true;
-    if (showUl === undefined) showUl = true;
-    var W = Math.max(240, container.clientWidth || 560);
-    var H = heightPx || 190;
-    var padL = 62, padR = 10, padT = 10, padB = 22;
-    var plotW = W - padL - padR, plotH = H - padT - padB;
-    var n = dlArr.length;
-    var slots = Math.max(2, maxPts || 60);
-    var maxVal = 0;
-    for (var i = 0; i < n; i++) {
-        if (showDl && dlArr[i] > maxVal) maxVal = dlArr[i];
-        if (showUl && ulArr[i] > maxVal) maxVal = ulArr[i];
-    }
-    var top = duNiceMax(maxVal);
-    var X = function(idx) {
-        var slot = Math.max(0, slots - n + idx);
-        return padL + (slot / (slots - 1)) * plotW;
-    };
-    var Y = function(v) { return padT + plotH - (Math.min(top, Math.max(0, v)) / top) * plotH; };
-
-    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" style="display:block;overflow:visible;">'
-        + '<defs>'
-        + '<linearGradient id="du_lgrad_dl" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2563eb" stop-opacity="0.24"/><stop offset="100%" stop-color="#2563eb" stop-opacity="0.02"/></linearGradient>'
-        + '<linearGradient id="du_lgrad_ul" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#16a34a" stop-opacity="0.24"/><stop offset="100%" stop-color="#16a34a" stop-opacity="0.02"/></linearGradient>'
-        + '</defs>';
-    [0, 0.5, 1].forEach(function(f) {
-        var y = Y(top * f).toFixed(1);
-        svg += '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y + '" y2="' + y + '" stroke="rgba(128,128,128,0.18)" stroke-width="1"></line>';
-        svg += '<text x="' + (padL - 8) + '" y="' + (parseFloat(y) + 4) + '" text-anchor="end" fill="currentColor" opacity="0.65" font-size="11">' + formatBpsJs(top * f) + '</text>';
-    });
-    svg += '<text x="' + padL + '" y="' + (H - 4) + '" text-anchor="start" fill="currentColor" opacity="0.65" font-size="11">' + duWindowLabel(slots, pollMs) + '</text>';
-    svg += '<text x="' + (W - padR) + '" y="' + (H - 4) + '" text-anchor="end" fill="currentColor" opacity="0.65" font-size="11">now</text>';
-    var smoothPath = function(arr) {
-        if (arr.length === 0) return '';
-        var d = 'M' + X(0).toFixed(1) + ' ' + Y(arr[0]).toFixed(1);
-        for (var j = 1; j < arr.length; j++) {
-            var x0 = X(j - 1), y0 = Y(arr[j - 1]), x1 = X(j), y1 = Y(arr[j]);
-            var mx = ((x0 + x1) / 2).toFixed(1);
-            d += ' C' + mx + ' ' + y0.toFixed(1) + ' ' + mx + ' ' + y1.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + y1.toFixed(1);
-        }
-        return d;
-    };
-    var drawLine = function(arr, color, gradId) {
-        if (arr.length === 0) return '';
-        if (arr.length === 1) return '<circle cx="' + X(0).toFixed(1) + '" cy="' + Y(arr[0]).toFixed(1) + '" r="3.5" fill="' + color + '"></circle>';
-        var lineD = smoothPath(arr);
-        var baseY = Y(0).toFixed(1);
-        var areaD = lineD + ' L' + X(arr.length - 1).toFixed(1) + ' ' + baseY + ' L' + X(0).toFixed(1) + ' ' + baseY + ' Z';
-        return '<path d="' + areaD + '" fill="url(#' + gradId + ')"></path>'
-            + '<path d="' + lineD + '" fill="none" stroke="' + color + '" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"></path>';
-    };
-    if (showDl) svg += drawLine(dlArr, '#2563eb', 'du_lgrad_dl');
-    if (showUl) svg += drawLine(ulArr, '#16a34a', 'du_lgrad_ul');
-    svg += '<line class="du-cross" x1="0" x2="0" y1="' + padT + '" y2="' + (H - padB) + '" stroke="rgba(128,128,128,0.4)" stroke-width="1" style="display:none;"></line>';
-    svg += '<circle class="du-halo-dl" cx="0" cy="0" r="9" fill="#2563eb" opacity="0.2" style="display:none;"></circle>';
-    svg += '<circle class="du-dot-dl" cx="0" cy="0" r="4.5" fill="#2563eb" stroke="#fff" stroke-width="2" style="display:none;"></circle>';
-    svg += '<circle class="du-halo-ul" cx="0" cy="0" r="9" fill="#16a34a" opacity="0.2" style="display:none;"></circle>';
-    svg += '<circle class="du-dot-ul" cx="0" cy="0" r="4.5" fill="#16a34a" stroke="#fff" stroke-width="2" style="display:none;"></circle>';
-    svg += '</svg>';
-    svg += '<div class="popover du-tip" style="display:none;position:absolute;top:6px;pointer-events:none;z-index:10;padding:6px 10px;min-width:130px;font-size:12px;"></div>';
-    container.innerHTML = svg;
-
-    var cross = container.querySelector('.du-cross');
-    var haloDl = container.querySelector('.du-halo-dl'), dotDl = container.querySelector('.du-dot-dl');
-    var haloUl = container.querySelector('.du-halo-ul'), dotUl = container.querySelector('.du-dot-ul');
-    var tip = container.querySelector('.du-tip');
-    var move = function(e) {
-        if (n === 0) return;
-        var rect = container.getBoundingClientRect();
-        var clientX = e.clientX !== undefined ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
-        var relX = Math.max(padL, Math.min(W - padR, (clientX - rect.left) * (W / rect.width)));
-        var firstX = X(0);
-        if (relX < firstX - 6) {
-            cross.style.display = 'none';
-            haloDl.style.display = 'none'; dotDl.style.display = 'none';
-            haloUl.style.display = 'none'; dotUl.style.display = 'none';
-            tip.style.display = 'none';
-            return;
-        }
-        var frac = (W - padR - firstX) > 0 ? Math.max(0, Math.min(1, (relX - firstX) / (W - padR - firstX))) : 1;
-        var idx = n <= 1 ? 0 : Math.round(frac * (n - 1));
-        var cx = X(idx);
-        cross.setAttribute('x1', cx);
-        cross.setAttribute('x2', cx);
-        cross.style.display = '';
-        if (showDl) {
-            var dy = Y(dlArr[idx]);
-            haloDl.setAttribute('cx', cx); haloDl.setAttribute('cy', dy); haloDl.style.display = '';
-            dotDl.setAttribute('cx', cx); dotDl.setAttribute('cy', dy); dotDl.style.display = '';
-        } else { haloDl.style.display = 'none'; dotDl.style.display = 'none'; }
-        if (showUl) {
-            var uy = Y(ulArr[idx]);
-            haloUl.setAttribute('cx', cx); haloUl.setAttribute('cy', uy); haloUl.style.display = '';
-            dotUl.setAttribute('cx', cx); dotUl.setAttribute('cy', uy); dotUl.style.display = '';
-        } else { haloUl.style.display = 'none'; dotUl.style.display = 'none'; }
-        var tipHtml = '<div class="text-muted du-num" style="margin-bottom:3px;">' + (labels[idx] || '') + '</div>';
-        if (showDl) tipHtml += '<div class="du-num"><span style="display:inline-block;width:9px;height:2px;background:#2563eb;vertical-align:middle;margin-right:5px;"></span>Down <strong>' + formatBpsJs(dlArr[idx]) + '</strong></div>';
-        if (showUl) tipHtml += '<div class="du-num"><span style="display:inline-block;width:9px;height:2px;background:#16a34a;vertical-align:middle;margin-right:5px;"></span>Up <strong>' + formatBpsJs(ulArr[idx]) + '</strong></div>';
-        tip.innerHTML = tipHtml;
-        tip.style.display = 'block';
-        var pxX = (cx / W) * rect.width;
-        var tw = tip.offsetWidth || 140;
-        var leftPos = (pxX + 12 + tw > rect.width) ? Math.max(4, pxX - 12 - tw) : (pxX + 12);
-        tip.style.left = leftPos + 'px';
-    };
-    var leave = function() {
-        cross.style.display = 'none';
-        haloDl.style.display = 'none'; dotDl.style.display = 'none';
-        haloUl.style.display = 'none'; dotUl.style.display = 'none';
-        tip.style.display = 'none';
-    };
-    container.onpointermove = move;
-    container.onpointerleave = leave;
-    container.onpointercancel = leave;
-}
-
 function initChartJs() {
     updateChartData();
 }
 
 function updateChartData() {
-    duRenderSvgChart(document.getElementById('tm_svg_plot'), tmState.timeLabels, tmState.downloadHistory, tmState.uploadHistory, 190, tmState.maxPoints, tmPollMs, tmState.showDl, tmState.showUl);
+    duRenderAreaChart(document.getElementById('tm_svg_plot'), {
+        labels: tmState.timeLabels,
+        dl: tmState.downloadHistory,
+        ul: tmState.uploadHistory,
+        showDl: tmState.showDl,
+        showUl: tmState.showUl,
+        fmt: formatBpsJs,
+        minTop: 1000,
+        gradPrefix: 'du_lgrad',
+        height: 190,
+        padL: 62,
+        rightAnchorSlots: Math.max(2, tmState.maxPoints || 60),
+        startLabel: duWindowLabel(Math.max(2, tmState.maxPoints || 60), tmPollMs),
+        endLabel: 'now'
+    });
 }
 
 function formatBpsJs(bps) {
