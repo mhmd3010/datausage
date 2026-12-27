@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.5 — 2026-12-27
+
+### Changed
+- Aligned `#trafficModal` header controls to Bootstrap 3 grid classes (`row` / `col-xs-5` / `col-xs-7`) and `#deleteLogsModal` to standard `modal-dialog` and footer button sizing.
+- Applied danger confirm styling and `focusCancel: true` on destructive confirmation dialogs (`Disconnect`, `Delete All Logs`, `Remove` profile scripts).
+
 ## 1.7.4 — 2026-12-27
 
 ### Changed

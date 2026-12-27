@@ -159,19 +159,19 @@
                 </div>
                 <div class="modal-body">
                     <div id="tm_error_msg" class="alert alert-warning" style="display:none;"></div>
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-                        <div>
+                    <div class="row" style="margin-bottom:10px;">
+                        <div class="col-xs-5">
                             <label for="tm_window_select" class="sr-only">Window</label>
-                            <select id="tm_window_select" class="form-control input-sm" onchange="setTrafficWindow(this.value)" style="width:auto;min-height:30px;height:30px;font-size:12px;">
+                            <select id="tm_window_select" class="form-control input-sm" onchange="setTrafficWindow(this.value)" style="width:auto;">
                                 <option value="30">30 pts</option>
                                 <option value="60">60 pts</option>
                                 <option value="120">120 pts</option>
                                 <option value="200" selected>200 pts</option>
                             </select>
                         </div>
-                        <div class="du-num" style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;">
-                            <button type="button" id="tm_leg_dl" class="btn btn-xs btn-link" aria-pressed="true" onclick="duToggleSeries('dl')" style="color:inherit;text-decoration:none;padding:0;line-height:1.3;"><span style="display:inline-block;width:10px;height:2px;background:#2563eb;vertical-align:middle;margin-right:4px;"></span>Down <strong id="tm_download_rate">0 bps</strong></button>
-                            <button type="button" id="tm_leg_ul" class="btn btn-xs btn-link" aria-pressed="true" onclick="duToggleSeries('ul')" style="color:inherit;text-decoration:none;padding:0;line-height:1.3;"><span style="display:inline-block;width:10px;height:2px;background:#16a34a;vertical-align:middle;margin-right:4px;"></span>Up <strong id="tm_upload_rate">0 bps</strong></button>
+                        <div class="col-xs-7 text-right du-num">
+                            <button type="button" id="tm_leg_dl" class="btn btn-xs btn-link" aria-pressed="true" onclick="duToggleSeries('dl')" style="color:inherit;text-decoration:none;padding:0;line-height:1.3;display:block;margin-left:auto;"><span style="display:inline-block;width:10px;height:2px;background:#2563eb;vertical-align:middle;margin-right:4px;"></span>Down <strong id="tm_download_rate">0 bps</strong></button>
+                            <button type="button" id="tm_leg_ul" class="btn btn-xs btn-link" aria-pressed="true" onclick="duToggleSeries('ul')" style="color:inherit;text-decoration:none;padding:0;line-height:1.3;display:block;margin-left:auto;"><span style="display:inline-block;width:10px;height:2px;background:#16a34a;vertical-align:middle;margin-right:4px;"></span>Up <strong id="tm_upload_rate">0 bps</strong></button>
                         </div>
                     </div>
                     <div id="tm_svg_plot" style="position:relative;width:100%;height:190px;touch-action:none;"></div>
@@ -358,6 +358,8 @@ function disconnectUser(sessionId, routerId, username) {
         text: 'Disconnect active session for "' + username + '"?',
         icon: 'warning',
         showCancelButton: true,
+        confirmButtonColor: '#dd4b39',
+        focusCancel: true,
         confirmButtonText: 'Disconnect'
     }).then(function(result) {
         if (result.isConfirmed) submit();

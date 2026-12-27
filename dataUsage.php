@@ -17,7 +17,7 @@ if (defined('DATA_USAGE_PLUGIN_VERSION')) {
     return;
 }
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.7.4');
+define('DATA_USAGE_PLUGIN_VERSION', '1.7.5');
 define('DATA_USAGE_DB_VERSION', '1.0.7');
 define('DATA_USAGE_PLUGIN_DIR', __DIR__);
 define('DATA_USAGE_GITHUB_REPO', 'mhmd3010/datausage');

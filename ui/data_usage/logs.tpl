@@ -137,7 +137,7 @@
     </div>
 
     <div class="modal fade" id="deleteLogsModal" tabindex="-1" role="dialog" aria-labelledby="deleteLogsModalLabel">
-        <div class="modal-dialog modal-sm" role="document">
+        <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
@@ -166,8 +166,8 @@
                         </div>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-default btn-sm" data-dismiss="modal">Cancel</button>
-                        <button type="button" class="btn btn-danger btn-sm" onclick="submitDeleteLogs()">Delete Logs</button>
+                        <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-danger" onclick="submitDeleteLogs()">Delete Logs</button>
                     </div>
                 </form>
             </div>
@@ -206,9 +206,11 @@ function submitDeleteLogs() {
     if (typeof Swal !== 'undefined') {
         Swal.fire({
             title: 'Delete All Logs?',
-            text: 'This permanently deletes all activity logs.',
+            text: 'This permanently deletes all logs in the current view.',
             icon: 'warning',
             showCancelButton: true,
+            confirmButtonColor: '#dd4b39',
+            focusCancel: true,
             confirmButtonText: 'Delete All'
         }).then(function(result) {
             if (result.isConfirmed) doDeleteAll();

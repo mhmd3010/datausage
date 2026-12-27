@@ -220,6 +220,8 @@ function disconnectUser(sessionId, routerId, username) {
         text: 'Disconnect "' + username + '" from the router?',
         icon: 'warning',
         showCancelButton: true,
+        confirmButtonColor: '#dd4b39',
+        focusCancel: true,
         confirmButtonText: 'Disconnect'
     }).then(function(result) {
         if (result.isConfirmed) submit();

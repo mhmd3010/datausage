@@ -301,6 +301,8 @@ function submitProfiles(action) {
             title: titleText,
             icon: action === 'install' ? 'question' : 'warning',
             showCancelButton: true,
+            confirmButtonColor: action === 'install' ? undefined : '#dd4b39',
+            focusCancel: action !== 'install',
             confirmButtonText: action === 'install' ? 'Install' : 'Remove'
         }).then(function(result) {
             if (result.isConfirmed) apply();
