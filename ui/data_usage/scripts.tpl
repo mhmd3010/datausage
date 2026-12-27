@@ -3,53 +3,91 @@
 <div class="du-wrap">
     {include file="data_usage/_nav.tpl" duTab="scripts" duPageTitle="Settings" duBackUrl="{$_url}plugin/data_usage_admin"}
 
-    <div class="box box-primary">
-        <div class="box-header with-border">
-            <h3 class="box-title">Cron &amp; Retention</h3>
-            <div class="box-tools pull-right">
-                {if !empty($cronInfo['last_run'])}
-                    <span class="label {if $cronInfo['status'] == 'active'}label-success{else}label-warning{/if} du-num">
-                        Last run: {$cronInfo['last_run']} {if $cronInfo['ago']}({$cronInfo['ago']}){/if}
-                    </span>
-                {else}
-                    <span class="label label-danger">Cron needed</span>
-                {/if}
+    <div class="row">
+        <div class="col-md-5">
+            <div class="box box-primary">
+                <div class="box-header with-border">
+                    <h3 class="box-title">Plugin Updates</h3>
+                </div>
+                <div class="box-body">
+                    <dl class="du-dl">
+                        <dt>Installed</dt>
+                        <dd class="du-num"><strong>v{$pluginVersion}</strong> <small class="text-muted">(DB v{$dbVersion})</small></dd>
+                        <dt>Latest</dt>
+                        <dd class="du-num">
+                            v{$updateInfo.latest}
+                            {if $updateInfo.available}
+                                <span class="label label-info"><i class="fa fa-arrow-circle-up" aria-hidden="true"></i> Update Available</span>
+                            {else}
+                                <span class="label label-success"><i class="fa fa-check" aria-hidden="true"></i> Up to date</span>
+                            {/if}
+                        </dd>
+                        <dt>Last Checked</dt>
+                        <dd class="du-num">{$updateInfo.checked_at}</dd>
+                    </dl>
+                </div>
+                <div class="box-footer du-actions">
+                    <a href="{$_url}plugin/data_usage_update_check" class="btn btn-primary btn-sm">
+                        <i class="fa fa-refresh" aria-hidden="true"></i> Check for Updates
+                    </a>
+                    {if $updateInfo.available}
+                        <a href="{$updateInfo.url}" target="_blank" rel="noopener noreferrer" class="btn btn-default btn-sm">
+                            <i class="fa fa-external-link" aria-hidden="true"></i> View Changelog
+                        </a>
+                    {/if}
+                </div>
             </div>
         </div>
-        <div class="box-body">
-            <div class="form-group">
-                <label for="txtCronCmd">Crontab Command</label>
-                <div class="input-group">
-                    <input type="text" id="txtCronCmd" class="form-control input-sm du-mono" value="{$cronCommand|escape}" readonly>
-                    <span class="input-group-btn">
-                        <button class="btn btn-default btn-sm" type="button" onclick="copyText('txtCronCmd')">Copy</button>
-                    </span>
-                </div>
-            </div>
-
-            <form method="POST" action="{$_url}plugin/data_usage_scripts" class="form-inline du-filter-bar">
-                <input type="hidden" name="csrf_token" value="{$csrf_token}">
-                <input type="hidden" name="save_traffic_settings" value="1">
-                <div class="du-filter-group">
-                    <label for="du_log_retention">Keep Logs</label>
-                    <div class="input-group input-group-sm">
-                        <input type="number" id="du_log_retention" name="log_retention_days" class="form-control du-num" value="{$logRetentionDays|default:30}" min="0" max="365" required>
-                        <span class="input-group-addon">days</span>
+        <div class="col-md-7">
+            <div class="box box-primary">
+                <div class="box-header with-border">
+                    <h3 class="box-title">Cron &amp; Retention</h3>
+                    <div class="box-tools pull-right">
+                        {if !empty($cronInfo['last_run'])}
+                            <span class="label {if $cronInfo['status'] == 'active'}label-success{else}label-warning{/if} du-num">
+                                Last run: {$cronInfo['last_run']} {if $cronInfo['ago']}({$cronInfo['ago']}){/if}
+                            </span>
+                        {else}
+                            <span class="label label-danger">Cron needed</span>
+                        {/if}
                     </div>
                 </div>
-                <div class="du-filter-group">
-                    <label for="du_poll_ms">Live Traffic Poll</label>
-                    <select id="du_poll_ms" name="traffic_poll_ms" class="form-control input-sm">
-                        <option value="200" {if $trafficPollMs == 200}selected{/if}>200 ms</option>
-                        <option value="500" {if $trafficPollMs == 500}selected{/if}>500 ms</option>
-                        <option value="1000" {if $trafficPollMs == 1000}selected{/if}>1000 ms (1s)</option>
-                        <option value="2000" {if $trafficPollMs == 2000}selected{/if}>2000 ms (2s)</option>
-                        <option value="3000" {if $trafficPollMs == 3000}selected{/if}>3000 ms (3s)</option>
-                        <option value="5000" {if $trafficPollMs == 5000}selected{/if}>5000 ms (5s)</option>
-                    </select>
+                <div class="box-body">
+                    <div class="form-group">
+                        <label for="txtCronCmd">Crontab Command</label>
+                        <div class="input-group">
+                            <input type="text" id="txtCronCmd" class="form-control input-sm du-mono" value="{$cronCommand|escape}" readonly>
+                            <span class="input-group-btn">
+                                <button class="btn btn-default btn-sm" type="button" onclick="copyText('txtCronCmd')">Copy</button>
+                            </span>
+                        </div>
+                    </div>
+
+                    <form method="POST" action="{$_url}plugin/data_usage_scripts" class="form-inline du-filter-bar">
+                        <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                        <input type="hidden" name="save_traffic_settings" value="1">
+                        <div class="du-filter-group">
+                            <label for="du_log_retention">Keep Logs</label>
+                            <div class="input-group input-group-sm">
+                                <input type="number" id="du_log_retention" name="log_retention_days" class="form-control du-num" value="{$logRetentionDays|default:30}" min="0" max="365" required>
+                                <span class="input-group-addon">days</span>
+                            </div>
+                        </div>
+                        <div class="du-filter-group">
+                            <label for="du_poll_ms">Live Traffic Poll</label>
+                            <select id="du_poll_ms" name="traffic_poll_ms" class="form-control input-sm">
+                                <option value="200" {if $trafficPollMs == 200}selected{/if}>200 ms</option>
+                                <option value="500" {if $trafficPollMs == 500}selected{/if}>500 ms</option>
+                                <option value="1000" {if $trafficPollMs == 1000}selected{/if}>1000 ms (1s)</option>
+                                <option value="2000" {if $trafficPollMs == 2000}selected{/if}>2000 ms (2s)</option>
+                                <option value="3000" {if $trafficPollMs == 3000}selected{/if}>3000 ms (3s)</option>
+                                <option value="5000" {if $trafficPollMs == 5000}selected{/if}>5000 ms (5s)</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                    </form>
                 </div>
-                <button type="submit" class="btn btn-primary btn-sm">Save</button>
-            </form>
+            </div>
         </div>
     </div>
 

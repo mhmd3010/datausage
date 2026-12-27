@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7.3 — 2026-12-27
+
+### Added
+- Added a **Plugin Updates** card on **Settings** with automatic 6-hour caching, manual **Check for Updates**, and **View Changelog** link (reads `raw.githubusercontent.com` directly, treats `HTTP 404` as up to date).
+- Added a global processing overlay spinner in `_nav.tpl` for links and form submissions.
+
+### Changed
+- Highlighted the active navigation tab, dimmed inactive tabs, added mobile auto-scroll to the active tab, and enabled history-aware **Back** navigation.
+- Simplified `README.md` layout and installation instructions.
+
+### Fixed
+- Fixed CLI `--cron` crashing with function redeclaration errors on PHPNuxBill Legacy by loading `config.php`, `system/orm.php`, `PEAR2/Autoload.php`, `tbl_appconfig`, and timezone directly instead of `init.php`.
+
 ## 1.7.2 — 2026-12-24
 
 ### Fixed

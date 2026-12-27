@@ -1,55 +1,56 @@
 <div align="center">
-
-# Advanced Data Usage Plugin for PHPNuxBill
-
-[![StandWithPalestine](https://raw.githubusercontent.com/Safouene1/support-palestine-banner/master/StandWithPalestine.svg)](https://github.com/Safouene1/support-palestine-banner/blob/master/Markdown-pages/Support.md)
-
-[![Platform](https://img.shields.io/badge/platform-PHPNuxBill-3B82F6?style=flat-square)](#)
-[![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat-square&logo=php&logoColor=white)](#)
-[![MikroTik](https://img.shields.io/badge/MikroTik-RouterOS-293239?style=flat-square)](#)
-[![LICENSE](https://img.shields.io/badge/LICENSE-MIT-FF6655?style=flat-square)](#)
-
-Real-time session tracking and bandwidth monitoring for **MikroTik PPPoE and Hotspot** in PHPNuxBill.
-
-![Data Usage Preview](preview.png)
-
-*Shown with Theme Horizon.*
-
+  <a href="https://github.com/Safouene1/support-palestine-banner/blob/master/Markdown-pages/Support.md">
+    <img src="https://raw.githubusercontent.com/Safouene1/support-palestine-banner/master/StandWithPalestine.svg" alt="StandWithPalestine">
+  </a>
 </div>
+
+<h1 align="center">Data Usage</h1>
+
+<p align="center">
+  <strong>Real-time Session Tracking &amp; Bandwidth Monitoring for PHPNuxBill</strong>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat-square&logo=php&logoColor=white" alt="PHP Version">
+  <img src="https://img.shields.io/badge/PHPNuxBill-Legacy-3B82F6?style=flat-square" alt="PHPNuxBill">
+  <img src="https://img.shields.io/badge/MikroTik-RouterOS-293239?style=flat-square" alt="MikroTik RouterOS">
+  <img src="https://img.shields.io/badge/License-MIT-FF6655?style=flat-square" alt="License">
+</p>
+
+<p align="center">
+  <img src="preview.png" alt="Data Usage Preview">
+  <br>
+  <em>Shown with Theme Horizon.</em>
+</p>
 
 ## Features
 
-- **Real-time Session & Traffic Monitoring**: Live upload/download speeds and active user status via RouterOS API.
-- **Hybrid Sync Engine**: Combines PPPoE/Hotspot profile scripts (`on-up`/`on-down`), on-router scheduler poller, and manual/cron sync.
-- **Multi-Router Dashboard**: Reachability status, active user counts, and per-router filtering.
-- **Session History & Daily Usage**: Tracks active/closed sessions, daily upload/download totals, and per-user usage history.
-- **Admin Controls**: One-click user disconnect, CSV usage export, configurable log retention, and optional webhook token security.
+- **Dashboard:** Multi-router overview with live online counts, search/service/status filters, and server-side pagination (`15/page`).
+- **Live Traffic & Usage History:** Pure-SVG smooth area charts with crosshair tooltips, legend toggles, live traffic monitoring, and `24h / 7d / 30d / 1y` usage history.
+- **Top Users:** Ranked Top 50 leaderboard with Period (`Today`, `Last 7 Days`, `This Month`, `Last 30 Days`), Router, and Service filters.
+- **Customer Integration:** **Connection Details** card on admin `customers/view` (Refresh, Traffic, Disconnect, Details), **Monthly Usage** widget on customer dashboard, and customer **Usage History** page.
+- **Hybrid Sync Engine:** Combines PPPoE/Hotspot profile scripts (`on-up`/`on-down`), on-router scheduler poller, and manual/cron sync with counter-reset-safe delta accounting.
+- **Admin Controls & Logs:** One-click disconnect, configurable log retention, activity logs viewer, dedicated session CSRF protection, and optional webhook token security.
+
+---
+
+## Compatibility
+
+Built for **MikroTik RouterOS** (**PPPoE &amp; Hotspot**) on **PHPNuxBill Legacy** using native AdminLTE / Bootstrap 3 classes for clean compatibility with custom themes.
+
+---
 
 ## Install
 
-Install directly from **Plugin Manager** in PHPNuxBill — or paste `https://github.com/mhmd3010/datausage` into the GitHub URL box.
+Install from the **official Plugin Manager** in PHPNuxBill, or download the release **ZIP** and upload it in **Plugin Manager**.
 
-## Setup
+Tables are created automatically when you open the plugin. Copy the cron command and deploy router scripts from **Data Usage → Settings**.
 
-1. Open **Data Usage** from the admin sidebar.
-2. Go to **Router Setup / Settings** to deploy the PPPoE/Hotspot profile scripts and poller to your MikroTik routers.
-3. *(Optional)* Add the CLI cron job shown in Settings:
-   ```cron
-   */5 * * * * php /path/to/phpnuxbill/system/plugin/dataUsage.php --cron >/dev/null 2>&1
-   ```
-4. *(Optional)* Set `data_usage_webhook_token` in `tbl_appconfig` to require a token on incoming webhook requests.
+*(Optional)* Set `data_usage_webhook_token` in `tbl_appconfig` to require a token on incoming webhook requests.
 
-## Specifications
-
-| Feature | Details |
-| :--- | :--- |
-| Target Networks | MikroTik PPPoE & Hotspot |
-| Engine | Hybrid (RouterOS API + Profile Scripts + Poller/Cron) |
-| Export | CSV report by date range & router |
-| Log Retention | Configurable (0–365 days) |
+---
 
 ## Support
 
-Need help or want to support development?
-
-[![Telegram](https://img.shields.io/badge/Telegram-Mahmud-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/mhmd_3010)
+[![Telegram](https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/mhmd_3010)
+[![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/mhmd3010)

@@ -24,10 +24,69 @@
     gap: 6px;
     min-width: 0;
     max-width: 100%;
+    padding: 4px;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding-block: 2px;
+}
+.du-wrap .du-nav-tabs .btn {
+    opacity: 0.78;
+    transition: opacity 120ms ease, box-shadow 120ms ease;
+}
+.du-wrap .du-nav-tabs .btn:hover,
+.du-wrap .du-nav-tabs .btn:focus {
+    opacity: 1;
+}
+.du-wrap .du-nav-tabs .btn.active {
+    opacity: 1;
+    font-weight: 700;
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(0, 0, 0, 0.35);
+    position: relative;
+    z-index: 1;
+}
+.du-wrap .du-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2050;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.35);
+}
+.du-wrap .du-overlay.is-active {
+    display: flex;
+}
+.du-wrap .du-overlay-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    border-radius: 4px;
+    background: #ffffff;
+    color: #333333;
+    font-weight: 600;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+.du-wrap .du-dl {
+    display: grid;
+    grid-template-columns: minmax(110px, max-content) minmax(0, 1fr);
+    gap: 6px 16px;
+    margin-block-end: 0;
+}
+.du-wrap .du-dl dt {
+    font-weight: 600;
+}
+.du-wrap .du-dl dd {
+    margin-inline-start: 0;
+    min-width: 0;
+    overflow-wrap: break-word;
+    text-align: end;
+}
+.du-wrap .du-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
 }
 .du-wrap .du-nav-tabs::-webkit-scrollbar {
     display: none;
@@ -175,7 +234,7 @@
 <nav class="du-nav" aria-label="Data Usage navigation">
     <div class="du-nav-tabs">
         {if !empty($duBackUrl)}
-            <a href="{$duBackUrl}" class="btn btn-sm btn-default">
+            <a href="{$duBackUrl}" class="btn btn-sm btn-default" onclick="if (window.history.length > 1) { window.history.back(); return false; }">
                 <i class="fa fa-arrow-left" aria-hidden="true"></i> Back
             </a>
         {/if}
@@ -207,3 +266,60 @@
         {/if}
     </div>
 </nav>
+
+<div id="du-overlay" class="du-overlay" role="status" aria-live="polite" aria-hidden="true">
+    <div class="du-overlay-box">
+        <i class="fa fa-spinner fa-spin" aria-hidden="true"></i>
+        <span>Processing…</span>
+    </div>
+</div>
+
+<script>{literal}
+(function () {
+    var overlay = document.getElementById('du-overlay');
+    function showOverlay() {
+        if (!overlay) return;
+        overlay.classList.add('is-active');
+        overlay.setAttribute('aria-hidden', 'false');
+    }
+    function hideOverlay() {
+        if (!overlay) return;
+        overlay.classList.remove('is-active');
+        overlay.setAttribute('aria-hidden', 'true');
+    }
+    window.addEventListener('pageshow', hideOverlay);
+
+    var wrap = overlay ? overlay.closest('.du-wrap') : null;
+    if (wrap) {
+        wrap.addEventListener('submit', function (e) {
+            var form = e.target;
+            if (!form || e.defaultPrevented) return;
+            if (form.target === '_blank') return;
+            setTimeout(function () {
+                if (!e.defaultPrevented) showOverlay();
+            }, 0);
+        });
+        wrap.addEventListener('click', function (e) {
+            if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+            if (!a) return;
+            var href = a.getAttribute('href') || '';
+            if (!href || href.charAt(0) === '#' || href.indexOf('javascript:') === 0) return;
+            if (a.target === '_blank' || a.hasAttribute('data-toggle') || a.hasAttribute('download')) return;
+            showOverlay();
+        });
+    }
+
+    function scrollActiveNav() {
+        var active = document.querySelector('.du-nav-tabs .btn.active');
+        if (active && active.scrollIntoView) {
+            active.scrollIntoView({ inline: 'center', block: 'nearest' });
+        }
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', scrollActiveNav);
+    } else {
+        scrollActiveNav();
+    }
+})();
+{/literal}</script>

@@ -17,9 +17,11 @@ if (defined('DATA_USAGE_PLUGIN_VERSION')) {
     return;
 }
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.7.2');
+define('DATA_USAGE_PLUGIN_VERSION', '1.7.3');
 define('DATA_USAGE_DB_VERSION', '1.0.7');
 define('DATA_USAGE_PLUGIN_DIR', __DIR__);
+define('DATA_USAGE_GITHUB_REPO', 'mhmd3010/datausage');
+define('DATA_USAGE_UPDATE_URL', 'https://raw.githubusercontent.com/' . DATA_USAGE_GITHUB_REPO . '/master/dataUsage.php');
 
 if (function_exists('register_menu')) {
     register_menu("Data Usage", true, "data_usage_admin", "AFTER_REPORTS", "fa fa-area-chart", '', 'info', ['SuperAdmin', 'Admin']);
@@ -41,6 +43,7 @@ if (function_exists('register_menu')) {
         'data_usage_live_status',
         'data_usage_async_routers_status',
         'data_usage_live_traffic',
+        'data_usage_update_check',
     ];
     foreach ($data_usage_admin_routes as $fn) {
         register_menu("", true, $fn, "", "", '', '', ['SuperAdmin', 'Admin']);
@@ -218,6 +221,116 @@ function data_usage_set_config($key, $value)
     }
     $row->value = (string)$value;
     $row->save();
+}
+
+function data_usage_toast_text($msg)
+{
+    $msg = str_replace(["\r", "\n"], ' ', (string)$msg);
+    $msg = str_replace(["'", '\\'], ['’', '/'], $msg);
+    return trim($msg);
+}
+
+function data_usage_fetch_url($url, $timeout = 8)
+{
+    $ua = 'Data Usage/' . DATA_USAGE_PLUGIN_VERSION;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_CONNECTTIMEOUT => min(5, (int)$timeout),
+            CURLOPT_TIMEOUT => (int)$timeout,
+            CURLOPT_USERAGENT => $ua,
+        ]);
+        $body = curl_exec($ch);
+        $err = curl_error($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if (is_string($body) && $body !== '' && $code >= 200 && $code < 300) {
+            return ['ok' => true, 'body' => $body, 'error' => null];
+        }
+        $msg = $err !== '' ? $err : ($code === 403 ? 'GitHub rate limit or access denied (HTTP 403)' : "HTTP {$code}");
+        return ['ok' => false, 'body' => '', 'error' => $msg];
+    }
+
+    $ctx = stream_context_create(['http' => [
+        'timeout' => (int)$timeout,
+        'ignore_errors' => true,
+        'user_agent' => $ua,
+    ]]);
+    $body = @file_get_contents($url, false, $ctx);
+    if (is_string($body) && $body !== '') {
+        return ['ok' => true, 'body' => $body, 'error' => null];
+    }
+    return ['ok' => false, 'body' => '', 'error' => 'Request failed'];
+}
+
+function data_usage_check_update($force = false)
+{
+    global $config;
+    $now = time();
+    $checkedAt = (int)data_usage_get_config('data_usage_update_checked_at', '0');
+    $latest = (string)data_usage_get_config('data_usage_latest_version', '');
+    $ok = true;
+    $error = null;
+
+    if ($force || $checkedAt === 0 || ($now - $checkedAt) >= 21600) {
+        $res = data_usage_fetch_url(DATA_USAGE_UPDATE_URL, $force ? 8 : 3);
+        if ($res['ok']) {
+            if (preg_match("/define\(\s*'DATA_USAGE_PLUGIN_VERSION'\s*,\s*'([^']+)'\s*\)/", $res['body'], $m) === 1) {
+                $latest = ltrim(trim($m[1]), 'vV');
+            } else {
+                $ok = false;
+                $error = 'Could not read remote version';
+            }
+        } elseif ($res['error'] === 'HTTP 404') {
+            $latest = DATA_USAGE_PLUGIN_VERSION;
+            $ok = true;
+            $error = null;
+        } else {
+            $ok = false;
+            $error = $res['error'] ?? 'Check failed.';
+        }
+
+        if (class_exists('ORM')) {
+            data_usage_set_config('data_usage_update_checked_at', (string)$now);
+            if ($ok && $latest !== '') {
+                data_usage_set_config('data_usage_latest_version', $latest);
+            }
+        }
+        if (is_array($config)) {
+            $config['data_usage_update_checked_at'] = (string)$now;
+            if ($ok && $latest !== '') {
+                $config['data_usage_latest_version'] = $latest;
+            }
+        }
+        $checkedAt = $now;
+    }
+
+    $available = $latest !== '' && version_compare($latest, DATA_USAGE_PLUGIN_VERSION, '>');
+    return [
+        'ok' => $ok,
+        'error' => $error,
+        'current' => DATA_USAGE_PLUGIN_VERSION,
+        'latest' => $latest !== '' ? $latest : DATA_USAGE_PLUGIN_VERSION,
+        'available' => $available,
+        'checked_at' => $checkedAt > 0 ? date('Y-m-d H:i', $checkedAt) : 'Never',
+        'url' => 'https://github.com/' . DATA_USAGE_GITHUB_REPO . '/blob/master/CHANGELOG.md',
+    ];
+}
+
+function data_usage_update_check()
+{
+    data_usage_require_admin();
+    $info = data_usage_check_update(true);
+    if (!$info['ok']) {
+        r2(getUrl('plugin/data_usage_scripts'), 'e', data_usage_toast_text($info['error'] ?: 'Check failed.'));
+        return;
+    }
+    $msg = $info['available']
+        ? "Update available: v{$info['latest']} (current v{$info['current']})."
+        : "You're on the latest version (v{$info['current']}).";
+    r2(getUrl('plugin/data_usage_scripts'), 's', data_usage_toast_text($msg));
 }
 
 function data_usage_require_admin()
@@ -2542,6 +2655,9 @@ function data_usage_scripts()
     $ui->assign('trafficPollMs', data_usage_get_traffic_poll_ms());
     $ui->assign('cronInfo', data_usage_get_cron_info());
     $ui->assign('cronCommand', '*/5 * * * * php ' . DATA_USAGE_PLUGIN_DIR . '/dataUsage.php --cron >/dev/null 2>&1');
+    $ui->assign('updateInfo', data_usage_check_update(false));
+    $ui->assign('pluginVersion', DATA_USAGE_PLUGIN_VERSION);
+    $ui->assign('dbVersion', DATA_USAGE_DB_VERSION);
     $ui->assign('csrf_token', data_usage_csrf_token());
 
     data_usage_view('data_usage/scripts.tpl');
@@ -3953,11 +4069,33 @@ if (PHP_SAPI === 'cli' && in_array('--cron', $argv ?? [], true) && realpath($arg
 
     $root = dirname(__DIR__, 2);
     if (!class_exists('ORM')) {
-        if (!is_file($root . '/init.php')) {
-            fwrite(STDERR, "Could not locate PHPNuxBill init.php at {$root}/init.php\n");
+        // Load config + ORM directly instead of init.php because Legacy's init.php uses include()
+        // on system/plugin/*.php, which would re-compile this file and trigger Cannot redeclare.
+        if (!is_file($root . '/config.php') || !is_file($root . '/system/orm.php')) {
+            fwrite(STDERR, "Could not locate PHPNuxBill config.php / system/orm.php at {$root}\n");
             exit(1);
         }
-        require_once $root . '/init.php';
+        require_once $root . '/config.php';
+        require_once $root . '/system/orm.php';
+        if (is_file($root . '/system/autoload/PEAR2/Autoload.php')) {
+            require_once $root . '/system/autoload/PEAR2/Autoload.php';
+        }
+        $dbPass = $db_pass ?? ($db_password ?? '');
+        ORM::configure("mysql:host={$db_host};dbname={$db_name}");
+        ORM::configure('username', $db_user);
+        ORM::configure('password', $dbPass);
+        ORM::configure('return_result_sets', true);
+        ORM::configure('driver_options', [
+            PDO::MYSQL_ATTR_INIT_COMMAND => 'SET NAMES utf8',
+        ]);
+        global $config;
+        $config = is_array($config ?? null) ? $config : [];
+        foreach (ORM::for_table('tbl_appconfig')->find_many() as $row) {
+            $config[$row['setting']] = $row['value'];
+        }
+        if (!empty($config['timezone'])) {
+            date_default_timezone_set((string) $config['timezone']);
+        }
     }
 
     data_usage_sync();
