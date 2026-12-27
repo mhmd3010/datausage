@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.6 — 2026-12-27
+
+### Changed
+- Added request-scoped caching for `data_usage_init_db()` and `data_usage_*` config values to reduce repeated queries per request.
+- Switched CLI `--cron` concurrency lock from `/tmp` `flock()` to MySQL `GET_LOCK()` / `RELEASE_LOCK()`.
+- Moved log table capping (`LIMIT 3000`) out of `data_usage_log()` into `data_usage_auto_prune_logs()` so writes stay fast.
+- Added composite index `idx_logs_event_id (event_type, id)` on `tbl_data_usage_logs` (DB schema `1.0.8`) for faster Activity/Sync log pagination.
+- Selected only `id, name` on filter dropdown router queries where full router rows aren't needed.
+- Clamped displayed latest version in **Plugin Updates** to at least the installed version when ahead of remote.
+- Escaped update card values and webhook URLs in `scripts.tpl`.
+
 ## 1.7.5 — 2026-12-27
 
 ### Changed

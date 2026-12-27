@@ -17,8 +17,8 @@ if (defined('DATA_USAGE_PLUGIN_VERSION')) {
     return;
 }
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.7.5');
-define('DATA_USAGE_DB_VERSION', '1.0.7');
+define('DATA_USAGE_PLUGIN_VERSION', '1.7.6');
+define('DATA_USAGE_DB_VERSION', '1.0.8');
 define('DATA_USAGE_PLUGIN_DIR', __DIR__);
 define('DATA_USAGE_GITHUB_REPO', 'mhmd3010/datausage');
 define('DATA_USAGE_UPDATE_URL', 'https://raw.githubusercontent.com/' . DATA_USAGE_GITHUB_REPO . '/master/dataUsage.php');
@@ -84,6 +84,12 @@ function data_usage_csrf_check($token)
  */
 function data_usage_init_db()
 {
+    static $initialized = false;
+    if ($initialized) {
+        return;
+    }
+    $initialized = true;
+
     $current = data_usage_get_config('data_usage_db_version', '0');
     if ($current === DATA_USAGE_DB_VERSION) {
         return;
@@ -183,8 +189,13 @@ function data_usage_init_db()
         INDEX idx_time (log_time),
         INDEX idx_event (event_type),
         INDEX idx_router (router_id),
-        INDEX idx_user (username)
+        INDEX idx_user (username),
+        INDEX idx_logs_event_id (event_type, id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    try {
+        ORM::raw_execute("ALTER TABLE tbl_data_usage_logs ADD INDEX IF NOT EXISTS idx_logs_event_id (event_type, id)");
+    } catch (Exception $e) {}
 
     // Hourly Usage Buckets Table (24h graph, auto-pruned after 30 days)
     ORM::raw_execute("CREATE TABLE IF NOT EXISTS tbl_data_usage_hourly (
@@ -205,11 +216,40 @@ function data_usage_init_db()
     data_usage_set_config('data_usage_db_version', DATA_USAGE_DB_VERSION);
 }
 
-// Config Helpers
+// Config Helpers (request-scoped cache to avoid repeated tbl_appconfig queries)
+function &data_usage_config_cache()
+{
+    static $cache = null;
+    if ($cache === null) {
+        $cache = [];
+        if (class_exists('ORM')) {
+            try {
+                $rows = ORM::for_table('tbl_appconfig')
+                    ->select('setting')
+                    ->select('value')
+                    ->where_like('setting', 'data_usage_%')
+                    ->find_many();
+                foreach ($rows as $row) {
+                    $cache[(string)$row->setting] = (string)$row->value;
+                }
+            } catch (Exception $e) {}
+        }
+    }
+    return $cache;
+}
+
 function data_usage_get_config($key, $default = '')
 {
+    $cache = &data_usage_config_cache();
+    if (array_key_exists($key, $cache)) {
+        return $cache[$key];
+    }
     $row = ORM::for_table('tbl_appconfig')->where('setting', $key)->find_one();
-    return $row ? $row->value : $default;
+    $val = $row ? $row->value : $default;
+    if ($row) {
+        $cache[$key] = (string)$row->value;
+    }
+    return $val;
 }
 
 function data_usage_set_config($key, $value)
@@ -221,6 +261,8 @@ function data_usage_set_config($key, $value)
     }
     $row->value = (string)$value;
     $row->save();
+    $cache = &data_usage_config_cache();
+    $cache[$key] = (string)$value;
 }
 
 function data_usage_toast_text($msg)
@@ -308,11 +350,14 @@ function data_usage_check_update($force = false)
     }
 
     $available = $latest !== '' && version_compare($latest, DATA_USAGE_PLUGIN_VERSION, '>');
+    $displayLatest = ($latest !== '' && version_compare($latest, DATA_USAGE_PLUGIN_VERSION, '>='))
+        ? $latest
+        : DATA_USAGE_PLUGIN_VERSION;
     return [
         'ok' => $ok,
         'error' => $error,
         'current' => DATA_USAGE_PLUGIN_VERSION,
-        'latest' => $latest !== '' ? $latest : DATA_USAGE_PLUGIN_VERSION,
+        'latest' => $displayLatest,
         'available' => $available,
         'checked_at' => $checkedAt > 0 ? date('Y-m-d H:i', $checkedAt) : 'Never',
         'url' => 'https://github.com/' . DATA_USAGE_GITHUB_REPO . '/blob/master/CHANGELOG.md',
@@ -454,10 +499,6 @@ function data_usage_log($eventType, $details, $status = 'info', $routerId = 0, $
         $log->status = (string)$status;
         $log->ip_address = (string)$clientIp;
         $log->save();
-
-        if (rand(1, 100) === 1) {
-            ORM::raw_execute("DELETE FROM tbl_data_usage_logs WHERE id < (SELECT min_id FROM (SELECT IFNULL(MIN(id), 0) as min_id FROM (SELECT id FROM tbl_data_usage_logs ORDER BY id DESC LIMIT 3000) as t) as t2)");
-        }
     } catch (Exception $e) {}
 }
 
@@ -2134,7 +2175,7 @@ function data_usage_history()
     $rawSearch = $_POST['search'] ?? $_GET['search'] ?? '';
     $search = is_string($rawSearch) ? trim($rawSearch) : '';
 
-    $routers = ORM::for_table('tbl_routers')->where('enabled', '1')->find_many();
+    $routers = ORM::for_table('tbl_routers')->select('id')->select('name')->where('enabled', '1')->find_many();
     $routerMap = [];
     foreach ($routers as $r) {
         $routerMap[$r->id] = $r->name;
@@ -2308,7 +2349,7 @@ function data_usage_top_users()
         $filterService = '';
     }
 
-    $routers = ORM::for_table('tbl_routers')->where('enabled', '1')->find_many();
+    $routers = ORM::for_table('tbl_routers')->select('id')->select('name')->where('enabled', '1')->find_many();
     $routerMap = [];
     foreach ($routers as $r) {
         $routerMap[$r->id] = $r->name;
@@ -3472,6 +3513,10 @@ function data_usage_auto_prune_logs()
         ORM::raw_execute("DELETE FROM tbl_data_usage_logs WHERE log_time < DATE_SUB(NOW(), INTERVAL " . (int)$retention . " DAY)");
     }
     try {
+        // Hard cap log table size during scheduled/manual maintenance instead of on every log write.
+        ORM::raw_execute("DELETE FROM tbl_data_usage_logs WHERE id < (SELECT min_id FROM (SELECT IFNULL(MIN(id), 0) as min_id FROM (SELECT id FROM tbl_data_usage_logs ORDER BY id DESC LIMIT 3000) as t) as t2)");
+    } catch (Exception $e) {}
+    try {
         ORM::raw_execute("DELETE FROM tbl_data_usage_hourly WHERE usage_hour < DATE_SUB(NOW(), INTERVAL 30 DAY)");
     } catch (Exception $e) {}
 }
@@ -4085,12 +4130,6 @@ function data_usage_remove_poller()
 
 // Run scheduled sync directly: php /path/to/phpnuxbill/system/plugin/dataUsage.php --cron
 if (PHP_SAPI === 'cli' && in_array('--cron', $argv ?? [], true) && realpath($argv[0] ?? '') === __FILE__) {
-    $lockFile = sys_get_temp_dir() . '/data_usage_cron_' . sha1(DATA_USAGE_PLUGIN_DIR) . '.lock';
-    $lockFp = @fopen($lockFile, 'c');
-    if ($lockFp && !flock($lockFp, LOCK_EX | LOCK_NB)) {
-        exit(0); // previous sync still running
-    }
-
     $root = dirname(__DIR__, 2);
     if (!class_exists('ORM')) {
         // Load config + ORM directly instead of init.php because Legacy's init.php uses include()
@@ -4122,6 +4161,19 @@ if (PHP_SAPI === 'cli' && in_array('--cron', $argv ?? [], true) && realpath($arg
         }
     }
 
-    data_usage_sync();
+    $pdo = ORM::get_db();
+    $lockName = 'data_usage_cron_' . substr(sha1(DATA_USAGE_PLUGIN_DIR), 0, 16);
+    $lockStmt = $pdo->prepare('SELECT GET_LOCK(?, 0)');
+    $lockStmt->execute([$lockName]);
+    if ((int)$lockStmt->fetchColumn() !== 1) {
+        exit(0); // previous sync still running
+    }
+
+    try {
+        data_usage_sync();
+    } finally {
+        $relStmt = $pdo->prepare('SELECT RELEASE_LOCK(?)');
+        $relStmt->execute([$lockName]);
+    }
     exit(0);
 }

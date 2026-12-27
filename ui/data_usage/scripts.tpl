@@ -15,7 +15,7 @@
                         <dd class="du-num"><strong>v{$pluginVersion}</strong> <small class="text-muted">(DB v{$dbVersion})</small></dd>
                         <dt>Latest</dt>
                         <dd class="du-num">
-                            v{$updateInfo.latest}
+                            v{$updateInfo.latest|escape}
                             {if $updateInfo.available}
                                 <span class="label label-info"><i class="fa fa-arrow-circle-up" aria-hidden="true"></i> Update Available</span>
                             {else}
@@ -23,7 +23,7 @@
                             {/if}
                         </dd>
                         <dt>Last Checked</dt>
-                        <dd class="du-num">{$updateInfo.checked_at}</dd>
+                        <dd class="du-num">{$updateInfo.checked_at|escape}</dd>
                     </dl>
                 </div>
                 <div class="box-footer du-actions">
@@ -31,7 +31,7 @@
                         <i class="fa fa-refresh" aria-hidden="true"></i> Check for Updates
                     </a>
                     {if $updateInfo.available}
-                        <a href="{$updateInfo.url}" target="_blank" rel="noopener noreferrer" class="btn btn-default btn-sm">
+                        <a href="{$updateInfo.url|escape}" target="_blank" rel="noopener noreferrer" class="btn btn-default btn-sm">
                             <i class="fa fa-external-link" aria-hidden="true"></i> View Changelog
                         </a>
                     {/if}
@@ -225,7 +225,7 @@
                             <label for="du_ppp_onup">PPPoE On-Up</label>
                             <textarea id="du_ppp_onup" class="form-control du-mono" rows="5" readonly>:delay 1s;
 :local routerId "{$selectedRouterId}";
-:local serverUrl "{$webhookUrl}";
+:local serverUrl "{$webhookUrl|escape}";
 :local sid "";
 {literal}:foreach s in=[/ppp active find where name=$user] do={ :set sid [/ppp active get $s session-id]; }{/literal}
 {literal}:if ($sid = "") do={ :set sid $user; }{/literal}
@@ -236,7 +236,7 @@
                         <div class="form-group">
                             <label for="du_ppp_ondown">PPPoE On-Down</label>
                             <textarea id="du_ppp_ondown" class="form-control du-mono" rows="5" readonly>:local routerId "{$selectedRouterId}";
-:local serverUrl "{$webhookUrl}";
+:local serverUrl "{$webhookUrl|escape}";
 :local secret [/ppp secret find where name=$user];
 :local loggedOut [/ppp secret get $secret last-logged-out];
 :local discReason [/ppp secret get $secret last-disconnect-reason];
@@ -247,13 +247,13 @@
                         <div class="form-group">
                             <label for="du_hs_onlogin">Hotspot On-Login</label>
                             <textarea id="du_hs_onlogin" class="form-control du-mono" rows="5" readonly>:local routerId "{$selectedRouterId}";
-:local serverUrl "{$webhookUrl}";
+:local serverUrl "{$webhookUrl|escape}";
 /tool fetch url=$serverUrl http-method=post http-data="action=session-start&router=$routerId&service=Hotspot&username=$user&mac=$"mac-address"&ip=$address" keep-result=no;</textarea>
                         </div>
                         <div class="form-group">
                             <label for="du_hs_onlogout">Hotspot On-Logout</label>
                             <textarea id="du_hs_onlogout" class="form-control du-mono" rows="5" readonly>:local routerId "{$selectedRouterId}";
-:local serverUrl "{$webhookUrl}";
+:local serverUrl "{$webhookUrl|escape}";
 /tool fetch url=$serverUrl http-method=post http-data="action=session-end&router=$routerId&service=Hotspot&username=$user&mac=$"mac-address"&ip=$address&uptime_secs=$"uptime-secs"&bytes_in=$"bytes-in"&bytes_out=$"bytes-out"&close_reason=$cause" keep-result=no;</textarea>
                         </div>
                     </div>
