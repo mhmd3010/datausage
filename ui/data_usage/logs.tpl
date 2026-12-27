@@ -7,6 +7,7 @@
         <div class="box-body">
             <form method="GET" action="{$_url}plugin/data_usage_logs" class="du-filter-bar">
                 <input type="hidden" name="_route" value="plugin/data_usage_logs">
+                <input type="hidden" name="scope" value="{$logScope|escape}">
                 <div class="form-group du-filter-select">
                     <label for="du_log_router">Router</label>
                     <select id="du_log_router" name="router_id" class="form-control">
@@ -20,16 +21,20 @@
                     <label for="du_log_event">Event</label>
                     <select id="du_log_event" name="event_type" class="form-control">
                         <option value="">All Events</option>
-                        <option value="batch-sync" {if $filterEvent == 'batch-sync'}selected{/if}>Batch Sync</option>
-                        <option value="session-start" {if $filterEvent == 'session-start'}selected{/if}>Connected</option>
-                        <option value="session-end" {if $filterEvent == 'session-end'}selected{/if}>Disconnected</option>
-                        <option value="single-sync" {if $filterEvent == 'single-sync'}selected{/if}>Single Sync</option>
-                        <option value="cron-sync" {if $filterEvent == 'cron-sync'}selected{/if}>Cron Sync</option>
-                        <option value="disconnect" {if $filterEvent == 'disconnect'}selected{/if}>Admin Disconnect</option>
-                        <option value="profile-scripts" {if $filterEvent == 'profile-scripts'}selected{/if}>Profile Scripts</option>
-                        <option value="poller-install" {if $filterEvent == 'poller-install'}selected{/if}>Poller Install</option>
-                        <option value="poller-remove" {if $filterEvent == 'poller-remove'}selected{/if}>Poller Remove</option>
-                        <option value="webhook-error" {if $filterEvent == 'webhook-error'}selected{/if}>Errors</option>
+                        {if $logScope == 'sync'}
+                            <option value="batch-sync" {if $filterEvent == 'batch-sync'}selected{/if}>Batch Sync</option>
+                            <option value="single-sync" {if $filterEvent == 'single-sync'}selected{/if}>Single Sync</option>
+                            <option value="cron-sync" {if $filterEvent == 'cron-sync'}selected{/if}>Cron Sync</option>
+                        {else}
+                            <option value="session-start" {if $filterEvent == 'session-start'}selected{/if}>Connected</option>
+                            <option value="session-end" {if $filterEvent == 'session-end'}selected{/if}>Disconnected</option>
+                            <option value="disconnect" {if $filterEvent == 'disconnect'}selected{/if}>Admin Disconnect</option>
+                            <option value="profile-scripts" {if $filterEvent == 'profile-scripts'}selected{/if}>Profile Scripts</option>
+                            <option value="poller-install" {if $filterEvent == 'poller-install'}selected{/if}>Poller Install</option>
+                            <option value="poller-remove" {if $filterEvent == 'poller-remove'}selected{/if}>Poller Remove</option>
+                            <option value="webhook-error" {if $filterEvent == 'webhook-error'}selected{/if}>Errors</option>
+                            <option value="system" {if $filterEvent == 'system'}selected{/if}>System</option>
+                        {/if}
                     </select>
                 </div>
                 <div class="form-group du-filter-select">
@@ -50,7 +55,7 @@
                     <button type="submit" class="btn btn-primary">
                         <i class="fa fa-filter" aria-hidden="true"></i> Filter
                     </button>
-                    <a href="{$_url}plugin/data_usage_logs" class="btn btn-default">Reset</a>
+                    <a href="{$_url}plugin/data_usage_logs&scope={$logScope|escape}" class="btn btn-default">Reset</a>
                 </div>
             </form>
         </div>
@@ -58,8 +63,12 @@
 
     <div class="box box-primary">
         <div class="box-header with-border">
-            <h3 class="box-title">Logs</h3>
+            <h3 class="box-title">{if $logScope == 'sync'}Sync Logs{else}Activity Logs{/if}</h3>
             <div class="box-tools pull-right">
+                <div class="btn-group btn-group-xs" role="group" aria-label="Log category">
+                    <a href="{$_url}plugin/data_usage_logs&scope=activity" class="btn {if $logScope != 'sync'}btn-primary{else}btn-default{/if}">Activity</a>
+                    <a href="{$_url}plugin/data_usage_logs&scope=sync" class="btn {if $logScope == 'sync'}btn-primary{else}btn-default{/if}">Sync</a>
+                </div>
                 <button type="button" class="btn btn-xs btn-default" onclick="window.location.reload();">
                     <i class="fa fa-refresh" aria-hidden="true"></i> Refresh
                 </button>
@@ -132,10 +141,11 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                    <h4 class="modal-title" id="deleteLogsModalLabel">Delete Activity Logs</h4>
+                    <h4 class="modal-title" id="deleteLogsModalLabel">Delete {if $logScope == 'sync'}Sync{else}Activity{/if} Logs</h4>
                 </div>
                 <form method="POST" action="{$_url}plugin/data_usage_clear_logs" id="deleteLogsForm">
                     <input type="hidden" name="csrf_token" value="{$csrf_token}">
+                    <input type="hidden" name="scope" value="{$logScope|escape}">
                     <div class="modal-body">
                         <div class="radio">
                             <label for="delete_older">

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.4 — 2026-12-27
+
+### Changed
+- Separated **Activity Logs** (default) and **Sync Logs** (`batch-sync`, `single-sync`, `cron-sync`) on the **Logs** page with scope-aware Event filters, pagination, and **Delete Logs**.
+
 ## 1.7.3 — 2026-12-27
 
 ### Added

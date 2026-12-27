@@ -17,7 +17,7 @@ if (defined('DATA_USAGE_PLUGIN_VERSION')) {
     return;
 }
 
-define('DATA_USAGE_PLUGIN_VERSION', '1.7.3');
+define('DATA_USAGE_PLUGIN_VERSION', '1.7.4');
 define('DATA_USAGE_DB_VERSION', '1.0.7');
 define('DATA_USAGE_PLUGIN_DIR', __DIR__);
 define('DATA_USAGE_GITHUB_REPO', 'mhmd3010/datausage');
@@ -2811,6 +2811,8 @@ function data_usage_logs()
     $ui->assign('xheader', '');
     $ui->assign('xfooter', '');
 
+    $logScope     = (isset($_GET['scope']) && $_GET['scope'] === 'sync') ? 'sync' : 'activity';
+    $syncEvents   = ['batch-sync', 'single-sync', 'cron-sync'];
     $filterRouter = isset($_GET['router_id']) ? (int)$_GET['router_id'] : 0;
     $filterEvent  = isset($_GET['event_type']) ? trim($_GET['event_type']) : '';
     $filterStatus = isset($_GET['status']) ? trim($_GET['status']) : '';
@@ -2819,6 +2821,11 @@ function data_usage_logs()
     $routers = ORM::for_table('tbl_routers')->where('enabled', '1')->find_many();
 
     $logCountQ = ORM::for_table('tbl_data_usage_logs');
+    if ($logScope === 'sync') {
+        $logCountQ->where_in('event_type', $syncEvents);
+    } else {
+        $logCountQ->where_not_in('event_type', $syncEvents);
+    }
     if ($filterRouter > 0) {
         $logCountQ->where('router_id', $filterRouter);
     }
@@ -2838,6 +2845,11 @@ function data_usage_logs()
     $logOffset = ($logPage - 1) * $logPerPage;
 
     $query = ORM::for_table('tbl_data_usage_logs');
+    if ($logScope === 'sync') {
+        $query->where_in('event_type', $syncEvents);
+    } else {
+        $query->where_not_in('event_type', $syncEvents);
+    }
     if ($filterRouter > 0) {
         $query->where('router_id', $filterRouter);
     }
@@ -2858,6 +2870,7 @@ function data_usage_logs()
     }
 
     $logBaseUrl = getUrl('plugin/data_usage_logs'
+        . '&scope=' . $logScope
         . ($filterRouter > 0 ? '&router_id=' . $filterRouter : '')
         . ($filterEvent !== '' ? '&event_type=' . rawurlencode($filterEvent) : '')
         . ($filterStatus !== '' ? '&status=' . rawurlencode($filterStatus) : '')
@@ -2866,6 +2879,7 @@ function data_usage_logs()
     $ui->assign('paginator', data_usage_build_paginator($totalLogs, $logPage, $logPerPage, $logBaseUrl));
 
     $ui->assign('routers', $routers);
+    $ui->assign('logScope', $logScope);
     $ui->assign('filterRouter', $filterRouter);
     $ui->assign('filterEvent', $filterEvent);
     $ui->assign('filterStatus', $filterStatus);
@@ -2886,22 +2900,32 @@ function data_usage_clear_logs()
 {
     $admin = data_usage_require_admin();
     $adminName = (string) ($admin['username'] ?? 'admin');
+    $scope = (isset($_POST['scope']) && $_POST['scope'] === 'sync') ? 'sync' : 'activity';
+    $redirectUrl = getUrl('plugin/data_usage_logs&scope=' . $scope);
+
     if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !data_usage_csrf_check($_POST['csrf_token'] ?? '')) {
-        r2(getUrl('plugin/data_usage_logs'), 'e', 'Security token expired. Please try again.');
+        r2($redirectUrl, 'e', 'Security token expired. Please try again.');
     }
 
     $keepDays = isset($_POST['keep_days']) ? (int)$_POST['keep_days'] : 0;
+    $syncSqlList = "'batch-sync','single-sync','cron-sync'";
+    $scopeSql = ($scope === 'sync')
+        ? "event_type IN ({$syncSqlList})"
+        : "event_type NOT IN ({$syncSqlList})";
+    $scopeLabel = ($scope === 'sync') ? 'sync logs' : 'activity logs';
 
     if ($keepDays > 0) {
-        ORM::raw_execute("DELETE FROM tbl_data_usage_logs WHERE log_time < DATE_SUB(NOW(), INTERVAL " . (int)$keepDays . " DAY)");
+        ORM::raw_execute("DELETE FROM tbl_data_usage_logs WHERE {$scopeSql} AND log_time < DATE_SUB(NOW(), INTERVAL " . (int)$keepDays . " DAY)");
         $stmt = ORM::get_last_statement();
         $deleted = $stmt ? $stmt->rowCount() : 0;
-        data_usage_log('system', "Cleaned logs older than $keepDays days ($deleted removed) by " . $adminName, 'info');
-        r2(getUrl('plugin/data_usage_logs'), 's', "Logs older than $keepDays days have been deleted ($deleted removed).");
+        data_usage_log('system', "Cleaned {$scopeLabel} older than $keepDays days ($deleted removed) by " . $adminName, 'info');
+        r2($redirectUrl, 's', "Cleared {$scopeLabel} older than $keepDays days ($deleted removed).");
     } else {
-        ORM::raw_execute("TRUNCATE TABLE tbl_data_usage_logs");
-        data_usage_log('system', 'All logs cleared by administrator ' . $adminName, 'info');
-        r2(getUrl('plugin/data_usage_logs'), 's', 'All event logs have been cleared.');
+        ORM::raw_execute("DELETE FROM tbl_data_usage_logs WHERE {$scopeSql}");
+        $stmt = ORM::get_last_statement();
+        $deleted = $stmt ? $stmt->rowCount() : 0;
+        data_usage_log('system', "All {$scopeLabel} cleared ($deleted removed) by administrator " . $adminName, 'info');
+        r2($redirectUrl, 's', "All {$scopeLabel} have been cleared ($deleted removed).");
     }
 }
 
